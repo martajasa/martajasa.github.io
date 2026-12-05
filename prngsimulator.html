@@ -1,0 +1,2176 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Monte Carlo PRNG Simulator & Analyzer — Mahjong Ways 2</title>
+
+  <!-- Google Fonts: Poppins -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Font Awesome 6 -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+  <!-- SheetJS (XLSX) untuk Ekspor & Impor .xls / .xlsx -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Poppins', 'sans-serif'],
+          },
+          colors: {
+            persian: '#3029ba',
+            steelblue: '#0081d6',
+            golden: '#f39c12',
+            cherry: '#c61832',
+            emerald: '#10b981',
+            coolsteel: '#95a5a6',
+            surface: '#f8fafc',
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    * {
+      font-family: 'Poppins', sans-serif;
+    }
+    body {
+      background-color: #f8fafc;
+      color: #1e293b;
+    }
+    /* Flat UI 2D Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 3px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+    /* Flat UI Card & Border Styling */
+    .flat-card {
+      background-color: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+    }
+    .flat-input {
+      background-color: #ffffff;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 8px;
+      transition: border-color 0.15s ease;
+    }
+    .flat-input:focus {
+      outline: none;
+      border-color: #3029ba;
+    }
+    .preset-btn {
+      border: 1.5px solid #cbd5e1;
+      background-color: #ffffff;
+      color: #334155;
+      border-radius: 8px;
+      transition: all 0.15s ease;
+    }
+    .preset-btn:hover {
+      border-color: #3029ba;
+      color: #3029ba;
+    }
+    .preset-btn.active {
+      background-color: #3029ba;
+      border-color: #3029ba;
+      color: #ffffff;
+    }
+    .tab-btn {
+      border-bottom: 3px solid transparent;
+      color: #64748b;
+      transition: all 0.15s ease;
+    }
+    .tab-btn:hover {
+      color: #3029ba;
+    }
+    .tab-btn.active {
+      border-bottom-color: #3029ba;
+      color: #3029ba;
+      font-weight: 600;
+    }
+    .math-box {
+      background-color: #f8fafc;
+      border-left: 4px solid #3029ba;
+      border-top: 1px solid #e2e8f0;
+      border-right: 1px solid #e2e8f0;
+      border-bottom: 1px solid #e2e8f0;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Toast Notification (Pengganti alert()) -->
+  <div id="toastContainer" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm pointer-events-none"></div>
+
+  <!-- Top Navigation Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between py-3 gap-3">
+        <!-- Brand / Title -->
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-lg bg-[#3029ba] text-white flex items-center justify-center shrink-0">
+            <i class="fa-solid fa-dice text-lg"></i>
+          </div>
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <h1 class="text-base sm:text-lg font-bold text-slate-900 leading-tight">
+                Monte Carlo PRNG Analyzer
+              </h1>
+              <span class="text-[11px] font-semibold px-2 py-0.5 rounded bg-[#3029ba]/10 text-[#3029ba]">
+                Mahjong Ways 2 Spec
+              </span>
+            </div>
+            <p class="text-xs text-slate-500">
+              Simulasi Distribusi Probabilitas, Manajemen Risiko & Analisa Excel (.XLSX)
+            </p>
+          </div>
+        </div>
+
+        <!-- Parameter Acuan Dokumen Pill -->
+        <div class="flex items-center gap-2 flex-wrap text-xs">
+          <span class="px-2.5 py-1 rounded-md bg-slate-100 text-slate-700 font-medium border border-slate-200">
+            RTP Teoretis: <strong class="text-[#3029ba]">96.95%</strong>
+          </span>
+          <span class="px-2.5 py-1 rounded-md bg-slate-100 text-slate-700 font-medium border border-slate-200">
+            Hit Rate: <strong class="text-[#0081d6]">29.90%</strong>
+          </span>
+          <span class="px-2.5 py-1 rounded-md bg-slate-100 text-slate-700 font-medium border border-slate-200">
+            Free Spins: <strong class="text-[#f39c12]">0.46%</strong>
+          </span>
+        </div>
+      </div>
+
+      <!-- Tab Navigation -->
+      <nav class="flex gap-6 overflow-x-auto border-t border-slate-100 pt-1" aria-label="Navigasi Utama">
+        <button id="tabBtnSimulator" onclick="switchTab('simulator')" class="tab-btn active py-2.5 px-1 text-xs sm:text-sm whitespace-nowrap flex items-center gap-2">
+          <i class="fa-solid fa-chart-line"></i>
+          <span>1. Simulator & Analisa PRNG</span>
+        </button>
+        <button id="tabBtnExcel" onclick="switchTab('excel')" class="tab-btn py-2.5 px-1 text-xs sm:text-sm whitespace-nowrap flex items-center gap-2">
+          <i class="fa-solid fa-file-excel"></i>
+          <span>2. Impor & Analisa File .XLS / .XLSX</span>
+        </button>
+        <button id="tabBtnDocs" onclick="switchTab('docs')" class="tab-btn py-2.5 px-1 text-xs sm:text-sm whitespace-nowrap flex items-center gap-2">
+          <i class="fa-solid fa-book-open"></i>
+          <span>3. Penjelasan Teknis & Metodologi Riset</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Main Content Container -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+    <!-- ===================================================================== -->
+    <!-- TAB 1: SIMULATOR & ANALISA PRNG                                       -->
+    <!-- ===================================================================== -->
+    <section id="viewSimulator" class="space-y-6">
+
+      <!-- Panel Input Parameter -->
+      <div class="flat-card p-5 sm:p-6">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-4 mb-5 border-b border-slate-100">
+          <div>
+            <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+              <i class="fa-solid fa-sliders text-[#3029ba]"></i>
+              Konfigurasi Parameter Simulasi Monte Carlo
+            </h2>
+            <p class="text-xs text-slate-500 mt-0.5">
+              Masukkan nilai bet, modal awal, batas risiko, dan pilih jumlah spin untuk menjalankan ribuan variasi seed PRNG Mulberry32.
+            </p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="resetDefaultParams()" class="px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-300 text-slate-600 hover:bg-slate-50 transition">
+              <i class="fa-solid fa-rotate-left mr-1"></i> Reset Default
+            </button>
+            <button type="button" onclick="exportSimulationToExcel()" class="px-3.5 py-1.5 text-xs font-semibold rounded-lg bg-[#10b981] text-white hover:bg-[#059669] transition flex items-center gap-1.5">
+              <i class="fa-solid fa-file-export"></i> Ekspor ke .XLSX
+            </button>
+          </div>
+        </div>
+
+        <form id="simForm" onsubmit="event.preventDefault(); runMonteCarloSimulation();" class="space-y-5">
+          <!-- Row 1: Bet, Modal Awal, Stop-Loss, Target Profit -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div>
+              <label for="inputBet" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                Nilai per Bet / Spin (Rp) <span class="text-[#c61832]">*</span>
+              </label>
+              <div class="relative">
+                <span class="absolute inset-y-0 left-3 flex items-center text-xs font-semibold text-slate-400">Rp</span>
+                <input type="number" id="inputBet" value="400" min="100" step="100" required class="flat-input w-full pl-9 pr-3 py-2.5 text-sm font-semibold text-slate-800" />
+              </div>
+              <p class="text-[11px] text-slate-400 mt-1">Default: Rp 400 (Base Bet 20)</p>
+            </div>
+
+            <div>
+              <label for="inputModal" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                Modal Awal Sesi (Rp) <span class="text-[#c61832]">*</span>
+              </label>
+              <div class="relative">
+                <span class="absolute inset-y-0 left-3 flex items-center text-xs font-semibold text-slate-400">Rp</span>
+                <input type="number" id="inputModal" value="40000" min="400" step="500" required class="flat-input w-full pl-9 pr-3 py-2.5 text-sm font-semibold text-slate-800" />
+              </div>
+              <p class="text-[11px] text-slate-400 mt-1">Contoh riset: Rp 30.000 – Rp 50.000</p>
+            </div>
+
+            <div>
+              <label for="inputStopLoss" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                Batas Stop-Loss Saldo (Rp)
+              </label>
+              <div class="relative">
+                <span class="absolute inset-y-0 left-3 flex items-center text-xs font-semibold text-slate-400">Rp</span>
+                <input type="number" id="inputStopLoss" value="25000" min="0" step="500" placeholder="0 = Tanpa batas" class="flat-input w-full pl-9 pr-3 py-2.5 text-sm font-semibold text-[#c61832]" />
+              </div>
+              <p class="text-[11px] text-slate-400 mt-1">Berhenti jika saldo &le; batas (0 = nonaktif)</p>
+            </div>
+
+            <div>
+              <label for="inputTarget" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                Target Saldo Profit (Rp)
+              </label>
+              <div class="relative">
+                <span class="absolute inset-y-0 left-3 flex items-center text-xs font-semibold text-slate-400">Rp</span>
+                <input type="number" id="inputTarget" value="60000" min="0" step="500" placeholder="0 = Tanpa target" class="flat-input w-full pl-9 pr-3 py-2.5 text-sm font-semibold text-[#10b981]" />
+              </div>
+              <p class="text-[11px] text-slate-400 mt-1">Berhenti jika saldo &ge; target (0 = nonaktif)</p>
+            </div>
+          </div>
+
+          <!-- Row 2: Preset Jumlah Spin + Input Kustom + Jumlah Seed + Seed Awal -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-end pt-1">
+            <!-- Preset & Input Jumlah Spin -->
+            <div class="lg:col-span-6">
+              <label class="block text-xs font-semibold text-slate-700 mb-1.5">
+                Jumlah Spin per Sesi (Pilih Preset atau Ketik Angka) <span class="text-[#c61832]">*</span>
+              </label>
+              <div class="flex flex-wrap items-center gap-2">
+                <button type="button" data-spin="10" onclick="selectSpinPreset(10)" class="preset-btn px-3 py-2 text-xs font-semibold">10</button>
+                <button type="button" data-spin="30" onclick="selectSpinPreset(30)" class="preset-btn px-3 py-2 text-xs font-semibold">30</button>
+                <button type="button" data-spin="50" onclick="selectSpinPreset(50)" class="preset-btn active px-3 py-2 text-xs font-semibold">50</button>
+                <button type="button" data-spin="80" onclick="selectSpinPreset(80)" class="preset-btn px-3 py-2 text-xs font-semibold">80</button>
+                <button type="button" data-spin="100" onclick="selectSpinPreset(100)" class="preset-btn px-3 py-2 text-xs font-semibold">100</button>
+                <button type="button" data-spin="1000" onclick="selectSpinPreset(1000)" class="preset-btn px-3 py-2 text-xs font-semibold">1000</button>
+                <div class="flex-1 min-w-[110px]">
+                  <input type="number" id="inputSpinCount" value="50" min="1" max="5000" required oninput="syncSpinPresetHighlight()" class="flat-input w-full px-3 py-2 text-sm font-bold text-[#3029ba]" placeholder="Jumlah Spin" />
+                </div>
+              </div>
+            </div>
+
+            <!-- Jumlah Variasi Seed -->
+            <div class="lg:col-span-2">
+              <label for="inputSeedCount" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                Variasi Seed (Sesi)
+              </label>
+              <input type="number" id="inputSeedCount" value="1000" min="10" max="10000" required class="flat-input w-full px-3 py-2 text-sm font-semibold text-slate-800" />
+            </div>
+
+            <!-- Custom Base Seed -->
+            <div class="lg:col-span-2">
+              <label for="inputBaseSeed" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                Seed Awal (Opsional)
+              </label>
+              <input type="number" id="inputBaseSeed" value="42" min="1" max="999999999" class="flat-input w-full px-3 py-2 text-sm font-semibold text-slate-800" />
+            </div>
+
+            <!-- Tombol Submit / Generate -->
+            <div class="lg:col-span-2">
+              <button type="submit" id="btnGenerate" class="w-full py-2.5 px-4 rounded-lg bg-[#3029ba] hover:bg-[#241e96] text-white font-semibold text-sm transition flex items-center justify-center gap-2 cursor-pointer">
+                <i class="fa-solid fa-play"></i>
+                <span>Generate Simulasi</span>
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
+
+      <!-- KPI Metric Cards (8 Kartu Utama) -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <!-- Card 1: Peluang Kembali Modal -->
+        <div class="flat-card p-4 border-l-4 border-l-[#3029ba]">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-slate-500 uppercase tracking-wide">Peluang Balik Modal</span>
+            <span class="w-8 h-8 rounded-lg bg-[#3029ba]/10 text-[#3029ba] flex items-center justify-center text-sm">
+              <i class="fa-solid fa-shield-halved"></i>
+            </span>
+          </div>
+          <div id="kpiBreakEvenRate" class="text-2xl font-bold text-slate-900 mt-2">0.0%</div>
+          <p id="kpiBreakEvenSub" class="text-xs text-slate-500 mt-1">Saldo akhir &ge; Modal awal</p>
+        </div>
+
+        <!-- Card 2: Peluang Profit Bersih -->
+        <div class="flat-card p-4 border-l-4 border-l-[#10b981]">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-slate-500 uppercase tracking-wide">Peluang Profit Bersih</span>
+            <span class="w-8 h-8 rounded-lg bg-[#10b981]/10 text-[#10b981] flex items-center justify-center text-sm">
+              <i class="fa-solid fa-arrow-trend-up"></i>
+            </span>
+          </div>
+          <div id="kpiProfitRate" class="text-2xl font-bold text-[#10b981] mt-2">0.0%</div>
+          <p id="kpiTargetRateSub" class="text-xs text-slate-500 mt-1">Capai Target: 0.0%</p>
+        </div>
+
+        <!-- Card 3: Peluang Kena Stop-Loss / Ruin -->
+        <div class="flat-card p-4 border-l-4 border-l-[#c61832]">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-slate-500 uppercase tracking-wide">Risiko Stop-Loss / Habis</span>
+            <span class="w-8 h-8 rounded-lg bg-[#c61832]/10 text-[#c61832] flex items-center justify-center text-sm">
+              <i class="fa-solid fa-triangle-exclamation"></i>
+            </span>
+          </div>
+          <div id="kpiStopLossRate" class="text-2xl font-bold text-[#c61832] mt-2">0.0%</div>
+          <p id="kpiStopLossSub" class="text-xs text-slate-500 mt-1">Saldo habis (&lt; 1 bet): 0.0%</p>
+        </div>
+
+        <!-- Card 4: Rata-Rata & Median Saldo Akhir -->
+        <div class="flat-card p-4 border-l-4 border-l-[#0081d6]">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-slate-500 uppercase tracking-wide">Rata-Rata Saldo Akhir</span>
+            <span class="w-8 h-8 rounded-lg bg-[#0081d6]/10 text-[#0081d6] flex items-center justify-center text-sm">
+              <i class="fa-solid fa-wallet"></i>
+            </span>
+          </div>
+          <div id="kpiAvgBalance" class="text-2xl font-bold text-slate-900 mt-2">Rp 0</div>
+          <p id="kpiMedianBalance" class="text-xs text-slate-500 mt-1">Median Saldo: Rp 0</p>
+        </div>
+
+        <!-- Card 5: Best Seed (Saldo Tertinggi) -->
+        <div class="flat-card p-4">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-slate-500 uppercase tracking-wide">Saldo Tertinggi (Best)</span>
+            <span class="text-xs font-semibold text-[#10b981] bg-[#10b981]/10 px-2 py-0.5 rounded" id="kpiBestSeedBadge">Seed #0</span>
+          </div>
+          <div id="kpiMaxBalance" class="text-xl font-bold text-[#10b981] mt-2">Rp 0</div>
+          <p id="kpiMaxWinSpin" class="text-xs text-slate-500 mt-1">Max Single Spin: 0x</p>
+        </div>
+
+        <!-- Card 6: Worst Seed (Saldo Terendah) -->
+        <div class="flat-card p-4">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-slate-500 uppercase tracking-wide">Saldo Terendah (Worst)</span>
+            <span class="text-xs font-semibold text-[#c61832] bg-[#c61832]/10 px-2 py-0.5 rounded" id="kpiWorstSeedBadge">Seed #0</span>
+          </div>
+          <div id="kpiMinBalance" class="text-xl font-bold text-[#c61832] mt-2">Rp 0</div>
+          <p id="kpiAvgSpinsUsed" class="text-xs text-slate-500 mt-1">Rata-rata spin terpakai: 0</p>
+        </div>
+
+        <!-- Card 7: RTP Simulasi Aktual -->
+        <div class="flat-card p-4">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-slate-500 uppercase tracking-wide">RTP Simulasi Aktual</span>
+            <span class="text-xs font-semibold text-[#3029ba] bg-[#3029ba]/10 px-2 py-0.5 rounded">Target 96.95%</span>
+          </div>
+          <div id="kpiActualRtp" class="text-xl font-bold text-[#3029ba] mt-2">0.00%</div>
+          <p id="kpiActualHitRate" class="text-xs text-slate-500 mt-1">Hit Rate Aktual: 0.00%</p>
+        </div>
+
+        <!-- Card 8: Frekuensi Free Spins -->
+        <div class="flat-card p-4">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-slate-500 uppercase tracking-wide">Pemicu Free Spins</span>
+            <span class="text-xs font-semibold text-[#f39c12] bg-[#f39c12]/10 px-2 py-0.5 rounded">Ref 0.46%</span>
+          </div>
+          <div id="kpiFreeSpinFreq" class="text-xl font-bold text-[#f39c12] mt-2">0.00%</div>
+          <p id="kpiFreeSpinSessionPct" class="text-xs text-slate-500 mt-1">Sesi dapat FS: 0.0%</p>
+        </div>
+      </div>
+
+      <!-- Kotak Saran Pengambilan Keputusan Dinamis (Decision Support System) -->
+      <div id="decisionSupportCard" class="flat-card p-5 sm:p-6 border-l-4 border-l-[#f39c12]">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-3 mb-4 border-b border-slate-100">
+          <div class="flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-lg bg-[#f39c12]/15 text-[#f39c12] flex items-center justify-center shrink-0">
+              <i class="fa-solid fa-lightbulb text-base"></i>
+            </div>
+            <div>
+              <h3 class="text-base font-bold text-slate-900">
+                Kotak Saran & Rekomendasi Pengambilan Keputusan (Otomatis)
+              </h3>
+              <p class="text-xs text-slate-500">
+                Evaluasi kuantitatif otomatis terhadap rasio modal, ketahanan bet, jumlah spin, dan batas risiko Anda.
+              </p>
+            </div>
+          </div>
+          <span id="riskVerdictBadge" class="self-start sm:self-center text-xs font-bold px-3 py-1 rounded-md bg-slate-100 text-slate-700">
+            Menganalisa...
+          </span>
+        </div>
+
+        <div id="decisionSupportContent" class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs sm:text-sm text-slate-700">
+          <!-- Diisi dinamis oleh JS -->
+        </div>
+      </div>
+
+      <!-- Charts Grid: Trajectory Line Chart + Preset Comparison Bar Chart -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- Line Chart: Trajektori Saldo Best, Median, Worst Seed -->
+        <div class="flat-card p-5 lg:col-span-7 flex flex-col">
+          <div class="flex items-center justify-between mb-3">
+            <div>
+              <h3 class="text-sm sm:text-base font-bold text-slate-900">
+                Trajektori Saldo: Best Seed vs. Median Seed vs. Worst Seed
+              </h3>
+              <p class="text-xs text-slate-500">
+                Pergerakan saldo dari spin ke-0 hingga spin terakhir pada sesi yang disimulasikan.
+              </p>
+            </div>
+          </div>
+          <div class="relative flex-1 min-h-[280px] w-full">
+            <canvas id="trajectoryChart"></canvas>
+          </div>
+        </div>
+
+        <!-- Bar Chart: Perbandingan Efektivitas Jumlah Spin (10, 30, 50, 80, 100, 1000) -->
+        <div class="flat-card p-5 lg:col-span-5 flex flex-col">
+          <div class="mb-3">
+            <h3 class="text-sm sm:text-base font-bold text-slate-900">
+              Efektivitas Jumlah Spin (10 – 1000 Spin)
+            </h3>
+            <p class="text-xs text-slate-500">
+              Perbandingan peluang balik modal, target profit, dan risiko stop-loss pada setiap preset spin.
+            </p>
+          </div>
+          <div class="relative flex-1 min-h-[280px] w-full">
+            <canvas id="presetComparisonChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Second Charts & Summary Row: Win Distribution + Preset Comparison Table -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- Bar/Doughnut Chart: Distribusi Kategori Kemenangan -->
+        <div class="flat-card p-5 lg:col-span-5 flex flex-col">
+          <div class="mb-3">
+            <h3 class="text-sm sm:text-base font-bold text-slate-900">
+              Distribusi Kategori Kemenangan (Multiplier Bet)
+            </h3>
+            <p class="text-xs text-slate-500">
+              Proporsi Zonk (0x), Kemenangan Kecil, hingga Big/Mega/Super Mega Win (&ge;20x).
+            </p>
+          </div>
+          <div class="relative flex-1 min-h-[250px] w-full">
+            <canvas id="distributionChart"></canvas>
+          </div>
+        </div>
+
+        <!-- Tabel Ringkasan Perbandingan Preset Spin -->
+        <div class="flat-card p-5 lg:col-span-7 flex flex-col">
+          <div class="mb-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
+            <div>
+              <h3 class="text-sm sm:text-base font-bold text-slate-900">
+                Matriks Perbandingan Efektivitas Jumlah Spin
+              </h3>
+              <p class="text-xs text-slate-500">
+                Simulasi paralel pada modal & bet Anda untuk durasi 10, 30, 50, 80, 100, dan 1000 spin.
+              </p>
+            </div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="bg-slate-50 border-y border-slate-200 text-slate-600 font-semibold">
+                  <th class="py-2.5 px-3">Batas Spin</th>
+                  <th class="py-2.5 px-3">Balik Modal (&ge;Awal)</th>
+                  <th class="py-2.5 px-3">Capai Target</th>
+                  <th class="py-2.5 px-3">Kena Stop-Loss</th>
+                  <th class="py-2.5 px-3">Rata-Rata Saldo</th>
+                  <th class="py-2.5 px-3">Median Saldo</th>
+                </tr>
+              </thead>
+              <tbody id="presetTableBody" class="divide-y divide-slate-100">
+                <!-- Diisi dinamis oleh JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tabel History Nilai Acak per Seed & Inspeksi Detail Spin -->
+      <div class="flat-card p-5 sm:p-6">
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 pb-4 mb-4 border-b border-slate-100">
+          <div>
+            <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
+              <i class="fa-solid fa-clock-rotate-left text-[#0081d6]"></i>
+              History Nilai Acak & Hasil Sesi per Variasi Seed
+            </h3>
+            <p class="text-xs text-slate-500 mt-0.5">
+              Klik tombol <strong>"Lihat Spin"</strong> pada baris seed manapun untuk menginspeksi urutan angka acak PRNG (u), multiplier, dan perubahan saldo per spin.
+            </p>
+          </div>
+
+          <!-- Filter History -->
+          <div class="flex flex-wrap items-center gap-2">
+            <label for="historyFilter" class="text-xs font-semibold text-slate-600">Filter Status:</label>
+            <select id="historyFilter" onchange="renderHistoryTable()" class="flat-input px-3 py-1.5 text-xs font-medium text-slate-700">
+              <option value="ALL">Semua Variasi Seed</option>
+              <option value="PROFIT">Profit / Balik Modal (&ge; Modal Awal)</option>
+              <option value="TARGET">Mencapai Target Profit</option>
+              <option value="STOPLOSS">Terkena Stop-Loss / Habis</option>
+              <option value="LOSS">Berakhir Rugi (&lt; Modal Awal)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto max-h-[420px]">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead class="sticky top-0 bg-slate-50 border-y border-slate-200 text-slate-600 font-semibold z-10">
+              <tr>
+                <th class="py-2.5 px-3">Seed ID</th>
+                <th class="py-2.5 px-3">Spin Terpakai</th>
+                <th class="py-2.5 px-3">Total Bet</th>
+                <th class="py-2.5 px-3">Total Menang</th>
+                <th class="py-2.5 px-3">Saldo Akhir</th>
+                <th class="py-2.5 px-3">Net P/L</th>
+                <th class="py-2.5 px-3">Max Win Spin</th>
+                <th class="py-2.5 px-3">Free Spins</th>
+                <th class="py-2.5 px-3">Status Berhenti</th>
+                <th class="py-2.5 px-3 text-right">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="historyTableBody" class="divide-y divide-slate-100">
+              <!-- Diisi dinamis -->
+            </tbody>
+          </table>
+        </div>
+        <div id="historyPaginationNote" class="text-[11px] text-slate-400 mt-3 flex items-center justify-between">
+          <span>Menampilkan maksimal 100 baris pertama di tabel (seluruh data tetap disertakan saat Ekspor .XLSX).</span>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 2: IMPOR & ANALISA FILE .XLS / .XLSX DARI LUAR                    -->
+    <!-- ===================================================================== -->
+    <section id="viewExcel" class="hidden space-y-6">
+      <div class="flat-card p-5 sm:p-6">
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 pb-4 mb-5 border-b border-slate-100">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
+              <i class="fa-solid fa-file-excel text-[#10b981]"></i>
+              Impor & Analisa Riwayat Spin dari File Excel (.XLS / .XLSX / .CSV)
+            </h2>
+            <p class="text-xs text-slate-500 mt-0.5">
+              Unggah file spreadsheet eksternal berisi data history spin atau hasil sesi Anda. Sistem akan menghitung ulang RTP aktual, Hit Rate, Drawdown, Distribusi Win, dan memberikan saran keputusan.
+            </p>
+          </div>
+          <button type="button" onclick="downloadExcelTemplate()" class="px-4 py-2 text-xs font-semibold rounded-lg bg-[#0081d6] text-white hover:bg-[#006bb3] transition flex items-center gap-2 self-start">
+            <i class="fa-solid fa-download"></i> Download Template .XLSX
+          </button>
+        </div>
+
+        <!-- Dropzone Upload -->
+        <div id="excelDropzone" class="border-2 border-dashed border-slate-300 hover:border-[#3029ba] rounded-xl p-8 text-center bg-slate-50/70 transition cursor-pointer" onclick="document.getElementById('excelFileInput').click()">
+          <input type="file" id="excelFileInput" accept=".xlsx,.xls,.csv" class="hidden" onchange="handleExcelUpload(event)" />
+          <div class="w-12 h-12 rounded-full bg-[#3029ba]/10 text-[#3029ba] flex items-center justify-center mx-auto mb-3 text-xl">
+            <i class="fa-solid fa-cloud-arrow-up"></i>
+          </div>
+          <p class="text-sm font-semibold text-slate-800">
+            Klik untuk memilih file <span class="text-[#3029ba]">.xlsx</span>, <span class="text-[#3029ba]">.xls</span>, atau <span class="text-[#3029ba]">.csv</span> dari komputer Anda
+          </p>
+          <p class="text-xs text-slate-500 mt-1 max-w-xl mx-auto">
+            Mendukung kolom fleksibel seperti: <code class="bg-white px-1.5 py-0.5 rounded border border-slate-200">Spin</code>, <code class="bg-white px-1.5 py-0.5 rounded border border-slate-200">Bet</code>, <code class="bg-white px-1.5 py-0.5 rounded border border-slate-200">Win / Payout</code>, <code class="bg-white px-1.5 py-0.5 rounded border border-slate-200">Multiplier</code>, atau <code class="bg-white px-1.5 py-0.5 rounded border border-slate-200">Saldo</code> (maupun file hasil ekspor dari simulator ini).
+          </p>
+        </div>
+
+        <!-- Panduan Format Kolom -->
+        <div class="mt-4 p-3.5 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-600 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <strong>Tips Pengujian Cepat:</strong> Unduh terlebih dahulu file contoh melalui tombol <em>"Download Template .XLSX"</em> atau gunakan file hasil <em>"Ekspor ke .XLSX"</em> dari Tab 1, lalu unggah kembali di sini.
+          </div>
+          <button type="button" onclick="loadSampleExternalData()" class="px-3 py-1.5 rounded bg-white border border-slate-300 hover:border-[#3029ba] text-[#3029ba] font-semibold whitespace-nowrap">
+            Muat Contoh Data Eksternal
+          </button>
+        </div>
+      </div>
+
+      <!-- Hasil Analisa File Eksternal (Muncul setelah file diunggah) -->
+      <div id="excelAnalysisContainer" class="hidden space-y-6">
+        <!-- Info File & Sheet Selector -->
+        <div class="flat-card p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#3029ba]/5 border-[#3029ba]/20">
+          <div class="flex items-center gap-3">
+            <i class="fa-solid fa-circle-check text-[#10b981] text-xl"></i>
+            <div>
+              <h3 id="importedFileName" class="text-sm font-bold text-slate-900">file.xlsx</h3>
+              <p id="importedFileMeta" class="text-xs text-slate-600">0 baris data berhasil dianalisa</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-2">
+            <label for="sheetSelector" class="text-xs font-semibold text-slate-700">Pilih Sheet:</label>
+            <select id="sheetSelector" onchange="analyzeSelectedExcelSheet()" class="flat-input px-3 py-1.5 text-xs font-semibold text-slate-800"></select>
+          </div>
+        </div>
+
+        <!-- KPI Hasil Analisa Eksternal -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="flat-card p-4 border-l-4 border-l-[#3029ba]">
+            <span class="text-xs font-semibold text-slate-500 uppercase">Total Spin / Baris Data</span>
+            <div id="extTotalSpins" class="text-2xl font-bold text-slate-900 mt-1">0</div>
+            <p id="extTotalBet" class="text-xs text-slate-500 mt-1">Total Bet: Rp 0</p>
+          </div>
+          <div class="flat-card p-4 border-l-4 border-l-[#0081d6]">
+            <span class="text-xs font-semibold text-slate-500 uppercase">RTP Aktual Data Impor</span>
+            <div id="extActualRtp" class="text-2xl font-bold text-[#0081d6] mt-1">0.00%</div>
+            <p id="extRtpDiff" class="text-xs text-slate-500 mt-1">Selisih vs 96.95%: 0.00%</p>
+          </div>
+          <div class="flat-card p-4 border-l-4 border-l-[#10b981]">
+            <span class="text-xs font-semibold text-slate-500 uppercase">Hit Rate Aktual</span>
+            <div id="extHitRate" class="text-2xl font-bold text-[#10b981] mt-1">0.00%</div>
+            <p id="extMaxWin" class="text-xs text-slate-500 mt-1">Max Win: 0x (Rp 0)</p>
+          </div>
+          <div class="flat-card p-4 border-l-4 border-l-[#c61832]">
+            <span class="text-xs font-semibold text-slate-500 uppercase">Net Profit / Loss</span>
+            <div id="extNetPL" class="text-2xl font-bold text-slate-900 mt-1">Rp 0</div>
+            <p id="extMaxDrawdown" class="text-xs text-slate-500 mt-1">Max Drawdown: Rp 0</p>
+          </div>
+        </div>
+
+        <!-- Kotak Saran Keputusan Data Impor -->
+        <div class="flat-card p-5 border-l-4 border-l-[#f39c12]">
+          <h3 class="text-sm sm:text-base font-bold text-slate-900 mb-2 flex items-center gap-2">
+            <i class="fa-solid fa-clipboard-check text-[#f39c12]"></i>
+            Analisa Diagnostik & Saran Keputusan Data Eksternal
+          </h3>
+          <div id="extDecisionAdvice" class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs sm:text-sm text-slate-700"></div>
+        </div>
+
+        <!-- Grafik Data Impor -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div class="flat-card p-5 lg:col-span-7">
+            <h3 class="text-sm font-bold text-slate-900 mb-2">Kurva Akumulasi Net Profit/Loss / Saldo Data Impor</h3>
+            <div class="relative h-[260px] w-full">
+              <canvas id="extTrajectoryChart"></canvas>
+            </div>
+          </div>
+          <div class="flat-card p-5 lg:col-span-5">
+            <h3 class="text-sm font-bold text-slate-900 mb-2">Distribusi Kelipatan Kemenangan Data Impor</h3>
+            <div class="relative h-[260px] w-full">
+              <canvas id="extDistChart"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- Preview Tabel Data Impor -->
+        <div class="flat-card p-5">
+          <h3 class="text-sm font-bold text-slate-900 mb-3">Pratinjau Data yang Diimpor (100 Baris Pertama)</h3>
+          <div class="overflow-x-auto max-h-[340px]">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead id="extPreviewHead" class="bg-slate-50 border-y border-slate-200 text-slate-600 font-semibold sticky top-0"></thead>
+              <tbody id="extPreviewBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 3: PENJELASAN TEKNIS, RUMUS & METODOLOGI RISET                    -->
+    <!-- ===================================================================== -->
+    <section id="viewDocs" class="hidden space-y-6">
+      <div class="flat-card p-6 sm:p-8 space-y-8">
+        <!-- Header Dokumentasi -->
+        <div class="border-b border-slate-200 pb-5">
+          <span class="text-xs font-bold uppercase tracking-wider text-[#3029ba] bg-[#3029ba]/10 px-2.5 py-1 rounded">
+            Whitepaper Teknis & Metodologi Riset
+          </span>
+          <h2 class="text-xl sm:text-2xl font-bold text-slate-900 mt-3">
+            Pemodelan Algoritma PRNG, Distribusi Stokastik, dan Analisis Risiko pada Mahjong Ways 2
+          </h2>
+          <p class="text-xs sm:text-sm text-slate-600 mt-2 leading-relaxed">
+            Halaman ini merangkum arsitektur matematis yang digunakan pada simulator Monte Carlo ini berdasarkan spesifikasi resmi dokumen <em>PG SOFT™ Mahjong Ways 2 (Version 1.0r792)</em> yang diuji oleh lembaga independen <em>Gaming Associates</em>.
+          </p>
+        </div>
+
+        <!-- Bagian 1: Algoritma PRNG Mulberry32 -->
+        <div class="space-y-3">
+          <h3 class="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
+            <span class="w-7 h-7 rounded-md bg-[#3029ba] text-white text-xs flex items-center justify-center font-bold">1</span>
+            Algoritma PRNG Deterministik (Mulberry32 32-Bit)
+          </h3>
+          <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+            Untuk menjamin pengujian yang dapat direproduksi ulang (<em>reproducible research</em>), simulator ini menggunakan generator bilangan acak semu (PRNG) <strong>Mulberry32</strong> yang memetakan keadaan internal 32-bit menjadi bilangan titik mengambang seragam <code class="bg-slate-100 px-1.5 py-0.5 rounded text-[#3029ba] font-semibold">u &isin; [0, 1)</code>:
+          </p>
+          <div class="math-box p-4 rounded-r-lg font-mono text-xs sm:text-sm text-slate-800 space-y-1 overflow-x-auto">
+            <div>s<sub>n+1</sub> = (s<sub>n</sub> + 0x6D2B79F5) mod 2<sup>32</sup></div>
+            <div>t<sub>1</sub> = imul(s<sub>n+1</sub> &oplus; (s<sub>n+1</sub> &gt;&gt;&gt; 15), 1 | s<sub>n+1</sub>)</div>
+            <div>t<sub>2</sub> = t<sub>1</sub> + imul(t<sub>1</sub> &oplus; (t<sub>1</sub> &gt;&gt;&gt; 7), 61 | t<sub>1</sub>) ^ t<sub>1</sub></div>
+            <div>u<sub>n</sub> = ((t<sub>2</sub> &oplus; (t<sub>2</sub> &gt;&gt;&gt; 14)) &gt;&gt;&gt; 0) / 2<sup>32</sup> &isin; [0, 1)</div>
+          </div>
+          <p class="text-xs text-slate-500">
+            Setiap sesi ke-<em>k</em> menggunakan turunan seed unik <code class="bg-slate-100 px-1 rounded">Seed_k = BaseSeed + k &times; 1013904223</code> sehingga setiap variasi seed independen satu sama lain namun tetap konsisten jika diuji ulang dengan seed awal yang sama.
+          </p>
+        </div>
+
+        <!-- Bagian 2: Parameter Resmi & Pemodelan Distribusi Peluang -->
+        <div class="space-y-3">
+          <h3 class="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
+            <span class="w-7 h-7 rounded-md bg-[#0081d6] text-white text-xs flex items-center justify-center font-bold">2</span>
+            Dekomposisi Parameter Resmi & Pemodelan Ekor Kanan (Right-Tail Volatility)
+          </h3>
+          <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+            Berdasarkan dokumen informasi resmi <strong>Mahjong Ways 2</strong>, total pengembalian teoretis (<em>Overall RTP</em>) sebesar <strong>96,95%</strong> terbagi ke dalam dua komponen utama dengan probabilitas kemunculan (<em>Hit Rate</em>) yang berbeda:
+          </p>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4 my-2">
+            <div class="p-4 rounded-lg bg-slate-50 border border-slate-200">
+              <div class="text-xs font-bold text-[#c61832] uppercase">1. Non-Winning Spin (Zonk)</div>
+              <div class="text-lg font-bold text-slate-900 mt-1">P = 70,10%</div>
+              <p class="text-xs text-slate-600 mt-1">100% &minus; 29,90% Hit Rate. Menghasilkan payout <strong>0x</strong> taruhan.</p>
+            </div>
+            <div class="p-4 rounded-lg bg-slate-50 border border-slate-200">
+              <div class="text-xs font-bold text-[#0081d6] uppercase">2. Main Game Hit</div>
+              <div class="text-lg font-bold text-slate-900 mt-1">P = 29,44%</div>
+              <p class="text-xs text-slate-600 mt-1">Menyumbang RTP <strong>70,39%</strong>. Rata-rata payout per hit: <code>0.7039 / 0.2944 &approx; 2,391x</code>.</p>
+            </div>
+            <div class="p-4 rounded-lg bg-slate-50 border border-slate-200">
+              <div class="text-xs font-bold text-[#f39c12] uppercase">3. Free Spins Feature</div>
+              <div class="text-lg font-bold text-slate-900 mt-1">P = 0,46%</div>
+              <p class="text-xs text-slate-600 mt-1">Menyumbang RTP <strong>26,56%</strong> (~1 per 217 spin). Rata-rata paket FS: <code>0.2656 / 0.0046 &approx; 57,74x</code>.</p>
+            </div>
+          </div>
+
+          <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+            Karena volatilitas slot berbentuk miring ke kanan (<em>right-skewed</em> — mayoritas kemenangan bernilai kecil, namun sesekali muncul kemenangan besar seperti <em>Big Win 20x–35x</em> [1/294], <em>Mega Win 35x–50x</em> [1/1201], dan <em>Super Mega Win &ge;50x</em> [1/2122]), besaran payout pada tiap kejadian dimodelkan menggunakan distribusi <strong>Log-Normal</strong> terkalibrasi:
+          </p>
+          <div class="math-box p-4 rounded-r-lg font-mono text-xs sm:text-sm text-slate-800 space-y-1 overflow-x-auto">
+            <div>X ~ LogNormal(&mu;, &sigma;<sup>2</sup>) &nbsp;&rArr;&nbsp; E[X] = exp(&mu; + &sigma;<sup>2</sup> / 2)</div>
+            <div>&mu; = ln(E[X]) &minus; 0.5 &middot; &sigma;<sup>2</sup></div>
+            <div>Payout(x) = Bet &times; exp(&mu; + &sigma; &middot; Z), &nbsp; Z ~ Normal(0, 1) via Box-Muller Transform</div>
+          </div>
+        </div>
+
+        <!-- Bagian 3: Rumus Mekanika 2000 Ways, Cascade & Multiplier -->
+        <div class="space-y-3">
+          <h3 class="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
+            <span class="w-7 h-7 rounded-md bg-[#10b981] text-white text-xs flex items-center justify-center font-bold">3</span>
+            Rumus Perhitungan 2000 Ways, Cascade, dan Multiplier Bertingkat
+          </h3>
+          <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+            Di dalam mekanisme internal permainan, setiap putaran terdiri dari 5 reel (konfigurasi baris 4-5-5-5-4 = 4 &times; 5 &times; 5 &times; 5 &times; 4 = <strong>2.000 cara menang</strong>). Kemenangan pada ronde <em>cascade</em> ke-<em>r</em> dihitung dengan rumus:
+          </p>
+          <div class="math-box p-4 rounded-r-lg font-mono text-xs sm:text-sm text-slate-800 space-y-1 overflow-x-auto">
+            <div>Ways(s) = &prod;<sub>i=1..L</sub> Count(simbol s atau WILD pada reel ke-i), &nbsp; L &isin; {3, 4, 5}</div>
+            <div>Win<sub>ronde r</sub> = &sum;<sub>s</sub> [ Ways(s) &times; Paytable(s, L) ] &times; M(r)</div>
+            <div>M<sub>Main Game</sub>(r) = { 1 (r=1), 2 (r=2), 3 (r=3), 5 (r &ge; 4) }</div>
+            <div>M<sub>Free Spins</sub>(r) = { 2 (r=1), 4 (r=2), 6 (r=3), 10 (r &ge; 4) }</div>
+          </div>
+          <p class="text-xs text-slate-600">
+            Simbol berlapis emas (<em>Gold Plated Symbols</em>) pada reel 2, 3, dan 4 (serta seluruh simbol non-Scatter/Wild pada reel 3 saat Free Spins) yang terlibat dalam kombinasi menang pada ronde <em>r</em> bertransformasi menjadi simbol <strong>WILD</strong> pada ronde <em>r + 1</em>, memperbesar nilai perkalian <code>Ways(s)</code> secara eksponensial saat terjadi runtuhan beruntun.
+          </p>
+        </div>
+
+        <!-- Bagian 4: Rumus Metrik Evaluasi Monte Carlo -->
+        <div class="space-y-3">
+          <h3 class="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
+            <span class="w-7 h-7 rounded-md bg-[#f39c12] text-white text-xs flex items-center justify-center font-bold">4</span>
+            Rumus Metrik Evaluasi Risiko & Pengembalian Modal
+          </h3>
+          <div class="math-box p-4 rounded-r-lg font-mono text-xs sm:text-sm text-slate-800 space-y-1.5 overflow-x-auto">
+            <div>1. Expected Value (EV) per Spin = Bet &times; (RTP &minus; 1) = Bet &times; (0.9695 &minus; 1) = &minus;0.0305 &times; Bet</div>
+            <div>2. Peluang Balik Modal = [ Jumlah Sesi dengan Saldo<sub>akhir</sub> &ge; Modal<sub>awal</sub> ] / Total Sesi &times; 100%</div>
+            <div>3. Risiko Stop-Loss (Risk of Ruin) = [ Jumlah Sesi dengan Saldo<sub>t</sub> &le; StopLoss ] / Total Sesi &times; 100%</div>
+            <div>4. Maximum Drawdown (MDD) = max<sub>t</sub> ( Puncak Saldo<sub>0..t</sub> &minus; Saldo<sub>t</sub> )</div>
+          </div>
+        </div>
+
+        <!-- Bagian 5: Kesimpulan & Saran Pengambilan Keputusan Strategis -->
+        <div class="p-5 sm:p-6 rounded-xl bg-slate-50 border border-slate-200 space-y-4">
+          <h3 class="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
+            <i class="fa-solid fa-compass text-[#3029ba]"></i>
+            Kesimpulan Riset & Panduan Pengambilan Keputusan Strategis
+          </h3>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs sm:text-sm text-slate-700">
+            <div class="bg-white p-4 rounded-lg border border-slate-200 space-y-1.5">
+              <div class="font-bold text-[#3029ba]">A. Rasio Modal terhadap Ukuran Bet (Bankroll Buffer)</div>
+              <p class="leading-relaxed">
+                Karena <em>hit rate</em> hanya 29,90% (sekitar 7 dari 10 spin tidak membayar) dan pemicu Free Spins rata-rata muncul 1 kali dalam ~217 spin (<code>1 / 0.0046</code>), modal ideal untuk menahan fluktuasi standar adalah minimal <strong>75x hingga 150x nilai bet</strong> (contoh: Bet Rp 400 membutuhkan modal Rp 30.000 – Rp 60.000 agar tidak kehabisan saldo sebelum menyentuh siklus cascade/Free Spins).
+              </p>
+            </div>
+
+            <div class="bg-white p-4 rounded-lg border border-slate-200 space-y-1.5">
+              <div class="font-bold text-[#c61832]">B. Pengaruh Jumlah Spin Terhadap Ekspektasi Negatif</div>
+              <p class="leading-relaxed">
+                Pada sesi pendek (<strong>10–50 spin</strong>), varians mendominasi: peluang kembali modal berada di kisaran ~23%–26% karena mengandalkan lonjakan cascade singkat. Namun pada sesi sangat panjang (<strong>1.000+ spin</strong>), hukum bilangan besar menarik rata-rata hasil mendekati RTP 96,95% (<em>house edge</em> 3,05%), sehingga tanpa batas target profit, saldo cenderung tergerus secara bertahap.
+              </p>
+            </div>
+
+            <div class="bg-white p-4 rounded-lg border border-slate-200 space-y-1.5">
+              <div class="font-bold text-[#10b981]">C. Efektivitas Batas Target Profit (Take-Profit Discipline)</div>
+              <p class="leading-relaxed">
+                Dalam distribusi <em>right-skewed</em>, kemenangan besar (seperti paket Free Spins rata-rata ~57x bet atau Mega Win &ge;35x) terjadi secara diskrit dan jarang. Menetapkan <strong>Target Profit realistis (+25% hingga +50% dari modal awal)</strong> dan langsung menghentikan sesi saat target tercapai mengunci lonjakan varians positif sebelum kembali tergerus pada spin berikutnya.
+              </p>
+            </div>
+
+            <div class="bg-white p-4 rounded-lg border border-slate-200 space-y-1.5">
+              <div class="font-bold text-[#f39c12]">D. Penempatan Batas Stop-Loss yang Proporsional</div>
+              <p class="leading-relaxed">
+                Stop-loss yang terlalu sempit (misalnya &lt;15x nilai bet) akan memicu penghentian terlalu dini akibat deretan 10–15 spin kalah beruntun yang secara statistik normal terjadi. Sebaliknya, stop-loss sebesar <strong>30%–40% dari modal awal</strong> memberikan ruang napas cukup bagi fitur <em>Gold Plated Wild</em> untuk memicu cascade, sekaligus melindungi sisa modal utama dari risiko habis total.
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Modal Inspeksi Detail Per-Spin dari Seed Terpilih -->
+  <div id="seedDetailModal" class="fixed inset-0 bg-slate-900/50 z-50 hidden items-center justify-center p-4">
+    <div class="bg-white border border-slate-200 rounded-xl max-w-3xl w-full max-h-[88vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+        <div>
+          <h3 id="modalSeedTitle" class="text-base font-bold text-slate-900">Detail Spin — Seed #0</h3>
+          <p id="modalSeedSubtitle" class="text-xs text-slate-500">Rincian urutan nilai acak PRNG (u), multiplier, dan saldo berjalan</p>
+        </div>
+        <button type="button" onclick="closeSeedModal()" class="w-8 h-8 rounded-lg border border-slate-300 bg-white text-slate-600 hover:text-slate-900 flex items-center justify-center">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <div class="p-4 overflow-y-auto flex-1">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead class="bg-slate-50 border-y border-slate-200 text-slate-600 font-semibold sticky top-0">
+            <tr>
+              <th class="py-2 px-3">Spin #</th>
+              <th class="py-2 px-3">PRNG u &isin; [0,1)</th>
+              <th class="py-2 px-3">Tipe Kejadian</th>
+              <th class="py-2 px-3">Multiplier</th>
+              <th class="py-2 px-3">Payout (Rp)</th>
+              <th class="py-2 px-3">Saldo Berjalan</th>
+            </tr>
+          </thead>
+          <tbody id="modalSpinTableBody" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+      <div class="px-5 py-3 border-t border-slate-200 bg-slate-50 flex justify-end">
+        <button type="button" onclick="closeSeedModal()" class="px-4 py-1.5 rounded-lg bg-[#3029ba] text-white text-xs font-semibold">
+          Tutup Detail
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <footer class="bg-white border-t border-slate-200 py-4 mt-8">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+      <div>
+        <strong>Monte Carlo PRNG Simulator</strong> — Kalibrasi Statistik Dokumen Mahjong Ways 2 (RTP 96.95% | Hit Rate 29.90%).
+      </div>
+      <div>
+        Tujuan Edukasi & Analisis Probabilitas Stokastik.
+      </div>
+    </div>
+  </footer>
+
+  <!-- ===================================================================== -->
+  <!-- VANILLA JAVASCRIPT LOGIC                                              -->
+  <!-- ===================================================================== -->
+  <script>
+    // =========================================================================
+    // 1. KONSTANTA PARAMETER RESMI MAHJONG WAYS 2 (DARI DOKUMEN PDF)
+    // =========================================================================
+    const MW2_SPEC = {
+      overallRtp: 0.9695,
+      mainGameRtp: 0.7039,
+      freeSpinsRtp: 0.2656,
+      overallHitRate: 0.2990,
+      mainGameHitRate: 0.2944,
+      freeSpinsTriggerRate: 0.0046,
+      // Rata-rata kelipatan payout per kejadian hit agar konvergen ke RTP resmi
+      mainHitMeanMult: 0.7039 / 0.2944, // ~2.39096x
+      freeSpinMeanMult: 0.2656 / 0.0046, // ~57.7391x
+      // Parameter sebaran Log-Normal untuk memodelkan volatilitas Medium & ekor kanan (Big/Mega/Super Mega Win)
+      sigmaMain: 0.85,
+      sigmaFs: 1.05
+    };
+
+    const PRESET_SPINS = [10, 30, 50, 80, 100, 1000];
+
+    // State Global Penyimpanan Hasil Simulasi & Excel
+    let currentSimResults = null;
+    let currentPresetResults = [];
+    let trajectoryChartInstance = null;
+    let presetChartInstance = null;
+    let distChartInstance = null;
+
+    let importedWorkbook = null;
+    let importedFileNameStr = '';
+    let extTrajectoryChartInstance = null;
+    let extDistChartInstance = null;
+
+    // =========================================================================
+    // 2. UTILITAS FORMATTER & NOTIFIKASI TOAST (TANPA ALERT)
+    // =========================================================================
+    function formatRupiah(num) {
+      const val = Math.round(num);
+      const prefix = val < 0 ? '-Rp ' : 'Rp ';
+      return prefix + Math.abs(val).toLocaleString('id-ID');
+    }
+
+    function formatPct(num, digits = 1) {
+      return num.toFixed(digits) + '%';
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const colors = {
+        info: 'border-l-[#3029ba] text-slate-800',
+        success: 'border-l-[#10b981] text-slate-800',
+        warning: 'border-l-[#f39c12] text-slate-800',
+        error: 'border-l-[#c61832] text-slate-800'
+      };
+      const icons = {
+        info: 'fa-circle-info text-[#3029ba]',
+        success: 'fa-circle-check text-[#10b981]',
+        warning: 'fa-triangle-exclamation text-[#f39c12]',
+        error: 'fa-circle-xmark text-[#c61832]'
+      };
+
+      const toast = document.createElement('div');
+      toast.className = `pointer-events-auto bg-white border border-slate-200 border-l-4 ${colors[type] || colors.info} rounded-lg px-4 py-3 text-xs font-medium flex items-center gap-2.5 transition-opacity duration-300`;
+      toast.innerHTML = `<i class="fa-solid ${icons[type] || icons.info} text-sm"></i><span>${message}</span>`;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        setTimeout(() => toast.remove(), 300);
+      }, 3400);
+    }
+
+    // =========================================================================
+    // 3. NAVIGASI TAB & PRESET UI
+    // =========================================================================
+    function switchTab(tabName) {
+      const views = {
+        simulator: document.getElementById('viewSimulator'),
+        excel: document.getElementById('viewExcel'),
+        docs: document.getElementById('viewDocs')
+      };
+      const btns = {
+        simulator: document.getElementById('tabBtnSimulator'),
+        excel: document.getElementById('tabBtnExcel'),
+        docs: document.getElementById('tabBtnDocs')
+      };
+
+      Object.keys(views).forEach(key => {
+        if (key === tabName) {
+          views[key].classList.remove('hidden');
+          btns[key].classList.add('active');
+        } else {
+          views[key].classList.add('hidden');
+          btns[key].classList.remove('active');
+        }
+      });
+    }
+
+    function selectSpinPreset(val) {
+      document.getElementById('inputSpinCount').value = val;
+      syncSpinPresetHighlight();
+      runMonteCarloSimulation();
+    }
+
+    function syncSpinPresetHighlight() {
+      const val = parseInt(document.getElementById('inputSpinCount').value, 10);
+      document.querySelectorAll('.preset-btn').forEach(btn => {
+        const presetVal = parseInt(btn.getAttribute('data-spin'), 10);
+        if (presetVal === val) {
+          btn.classList.add('active');
+        } else {
+          btn.classList.remove('active');
+        }
+      });
+    }
+
+    function resetDefaultParams() {
+      document.getElementById('inputBet').value = 400;
+      document.getElementById('inputModal').value = 40000;
+      document.getElementById('inputStopLoss').value = 25000;
+      document.getElementById('inputTarget').value = 60000;
+      document.getElementById('inputSpinCount').value = 50;
+      document.getElementById('inputSeedCount').value = 1000;
+      document.getElementById('inputBaseSeed').value = 42;
+      syncSpinPresetHighlight();
+      runMonteCarloSimulation();
+      showToast('Parameter dikembalikan ke nilai default riset.', 'info');
+    }
+
+    // =========================================================================
+    // 4. ALGORITMA PRNG MULBERRY32 & GENERATOR DISTRIBUSI LOG-NORMAL
+    // =========================================================================
+    function createMulberry32(seed) {
+      let a = seed >>> 0;
+      return function() {
+        a |= 0;
+        a = (a + 0x6D2B79F5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    // Transformasi Box-Muller untuk membangkitkan peubah acak Normal Standar Z ~ N(0,1)
+    function sampleStandardNormal(rng) {
+      let u1 = rng();
+      let u2 = rng();
+      if (u1 < 1e-12) u1 = 1e-12;
+      return Math.sqrt(-2.0 * Math.log(u1)) * Math.cos(2.0 * Math.PI * u2);
+    }
+
+    // Sampel kelipatan payout dari distribusi Log-Normal dengan rata-rata teoretis eksak
+    function sampleLogNormalMultiplier(rng, meanMult, sigma) {
+      const mu = Math.log(meanMult) - 0.5 * sigma * sigma;
+      const z = sampleStandardNormal(rng);
+      return Math.exp(mu + sigma * z);
+    }
+
+    // Simulasi 1 Sesi Penuh untuk 1 Seed tertentu
+    function simulateSingleSession(seedId, params, recordFullSpinLog = false) {
+      const rng = createMulberry32(seedId);
+      let balance = params.modal;
+      let peakBalance = params.modal;
+      let maxDrawdown = 0;
+
+      let totalBet = 0;
+      let totalWin = 0;
+      let spinsUsed = 0;
+      let winSpins = 0;
+      let fsTriggers = 0;
+      let maxSingleMult = 0;
+      let stopReason = 'MAX_SPIN'; // MAX_SPIN | TARGET | STOPLOSS | BUST
+
+      const balanceCurve = [balance];
+      const spinLogs = recordFullSpinLog ? [] : null;
+      const categoryCounts = {
+        zonk: 0,      // 0x
+        small: 0,     // >0x - 2x
+        medium: 0,    // 2x - 10x
+        high: 0,      // 10x - 20x
+        big: 0,       // 20x - 35x (Big Win)
+        mega: 0,      // 35x - 50x (Mega Win)
+        superMega: 0  // >50x (Super Mega Win)
+      };
+
+      for (let s = 1; s <= params.spinCount; s++) {
+        // Cek apakah saldo cukup untuk 1 bet
+        if (balance < params.bet) {
+          stopReason = 'BUST';
+          break;
+        }
+
+        // Potong biaya taruhan 1 spin
+        balance -= params.bet;
+        totalBet += params.bet;
+        spinsUsed++;
+
+        // Bangkitkan bilangan acak seragam u in [0, 1)
+        const u = rng();
+        let mult = 0;
+        let eventType = 'Zonk';
+
+        if (u < MW2_SPEC.freeSpinsTriggerRate) {
+          // Terpicu Free Spins Feature (0.46%)
+          mult = sampleLogNormalMultiplier(rng, MW2_SPEC.freeSpinMeanMult, MW2_SPEC.sigmaFs);
+          eventType = 'Free Spins';
+          fsTriggers++;
+          winSpins++;
+        } else if (u < MW2_SPEC.freeSpinsTriggerRate + MW2_SPEC.mainGameHitRate) {
+          // Kemenangan Main Game (29.44%)
+          mult = sampleLogNormalMultiplier(rng, MW2_SPEC.mainHitMeanMult, MW2_SPEC.sigmaMain);
+          eventType = mult >= 20 ? 'Big/Mega Cascade' : 'Main Hit';
+          winSpins++;
+        }
+
+        const payout = mult * params.bet;
+        balance += payout;
+        totalWin += payout;
+
+        if (mult > maxSingleMult) {
+          maxSingleMult = mult;
+        }
+
+        // Klasifikasi Kategori Kemenangan
+        if (mult === 0) {
+          categoryCounts.zonk++;
+        } else if (mult <= 2) {
+          categoryCounts.small++;
+        } else if (mult <= 10) {
+          categoryCounts.medium++;
+        } else if (mult <= 20) {
+          categoryCounts.high++;
+        } else if (mult <= 35) {
+          categoryCounts.big++;
+        } else if (mult <= 50) {
+          categoryCounts.mega++;
+        } else {
+          categoryCounts.superMega++;
+        }
+
+        // Update Peak & Drawdown
+        if (balance > peakBalance) peakBalance = balance;
+        const dd = peakBalance - balance;
+        if (dd > maxDrawdown) maxDrawdown = dd;
+
+        balanceCurve.push(balance);
+
+        if (recordFullSpinLog) {
+          spinLogs.push({
+            spin: s,
+            u: u,
+            eventType: eventType,
+            mult: mult,
+            payout: payout,
+            balance: balance
+          });
+        }
+
+        // Cek Target Profit
+        if (params.target > 0 && balance >= params.target) {
+          stopReason = 'TARGET';
+          break;
+        }
+
+        // Cek Stop-Loss
+        if (params.stopLoss > 0 && balance <= params.stopLoss) {
+          stopReason = 'STOPLOSS';
+          break;
+        }
+
+        // Cek Saldo Habis (< 1 bet)
+        if (balance < params.bet) {
+          stopReason = 'BUST';
+          break;
+        }
+      }
+
+      return {
+        seedId,
+        spinsUsed,
+        totalBet,
+        totalWin,
+        finalBalance: balance,
+        netPL: balance - params.modal,
+        winSpins,
+        fsTriggers,
+        maxSingleMult,
+        maxDrawdown,
+        stopReason,
+        balanceCurve,
+        spinLogs,
+        categoryCounts
+      };
+    }
+
+    // =========================================================================
+    // 5. EKSEKUSI SIMULASI MONTE CARLO UTAMA & PERBANDINGAN PRESET
+    // =========================================================================
+    function getFormParams() {
+      const bet = Math.max(1, parseFloat(document.getElementById('inputBet').value) || 400);
+      const modal = Math.max(bet, parseFloat(document.getElementById('inputModal').value) || 40000);
+      const stopLoss = Math.max(0, parseFloat(document.getElementById('inputStopLoss').value) || 0);
+      const target = Math.max(0, parseFloat(document.getElementById('inputTarget').value) || 0);
+      const spinCount = Math.min(5000, Math.max(1, parseInt(document.getElementById('inputSpinCount').value, 10) || 50));
+      const seedCount = Math.min(10000, Math.max(10, parseInt(document.getElementById('inputSeedCount').value, 10) || 1000));
+      const baseSeed = Math.max(1, parseInt(document.getElementById('inputBaseSeed').value, 10) || 42);
+
+      return { bet, modal, stopLoss, target, spinCount, seedCount, baseSeed };
+    }
+
+    function runMonteCarloSimulation() {
+      const params = getFormParams();
+
+      if (params.stopLoss > 0 && params.stopLoss >= params.modal) {
+        showToast('Batas Stop-Loss sebaiknya lebih kecil dari Modal Awal agar simulasi dapat berjalan.', 'warning');
+      }
+      if (params.target > 0 && params.target <= params.modal) {
+        showToast('Target Saldo Profit sebaiknya lebih besar dari Modal Awal.', 'warning');
+      }
+
+      const sessions = [];
+      let sumFinalBalance = 0;
+      let sumTotalBet = 0;
+      let sumTotalWin = 0;
+      let sumSpinsUsed = 0;
+      let sumWinSpins = 0;
+      let sumFsTriggers = 0;
+
+      let countBreakEven = 0; // finalBalance >= modal
+      let countProfit = 0;    // finalBalance > modal
+      let countTarget = 0;    // stopReason === 'TARGET'
+      let countStopLoss = 0;  // stopReason === 'STOPLOSS' || stopReason === 'BUST'
+      let countBust = 0;      // stopReason === 'BUST'
+      let countSessionWithFs = 0;
+
+      const aggCategories = {
+        zonk: 0, small: 0, medium: 0, high: 0, big: 0, mega: 0, superMega: 0
+      };
+
+      for (let i = 0; i < params.seedCount; i++) {
+        // Turunan seed deterministik
+        const seedId = (params.baseSeed + Math.imul(i, 1013904223)) >>> 0;
+        const res = simulateSingleSession(seedId, params, false);
+        sessions.push(res);
+
+        sumFinalBalance += res.finalBalance;
+        sumTotalBet += res.totalBet;
+        sumTotalWin += res.totalWin;
+        sumSpinsUsed += res.spinsUsed;
+        sumWinSpins += res.winSpins;
+        sumFsTriggers += res.fsTriggers;
+
+        if (res.finalBalance >= params.modal) countBreakEven++;
+        if (res.finalBalance > params.modal) countProfit++;
+        if (res.stopReason === 'TARGET') countTarget++;
+        if (res.stopReason === 'STOPLOSS' || res.stopReason === 'BUST') countStopLoss++;
+        if (res.stopReason === 'BUST') countBust++;
+        if (res.fsTriggers > 0) countSessionWithFs++;
+
+        aggCategories.zonk += res.categoryCounts.zonk;
+        aggCategories.small += res.categoryCounts.small;
+        aggCategories.medium += res.categoryCounts.medium;
+        aggCategories.high += res.categoryCounts.high;
+        aggCategories.big += res.categoryCounts.big;
+        aggCategories.mega += res.categoryCounts.mega;
+        aggCategories.superMega += res.categoryCounts.superMega;
+      }
+
+      // Urutkan salinan sesi berdasarkan finalBalance untuk mencari Best, Median, dan Worst Seed
+      const sortedByBalance = [...sessions].sort((a, b) => a.finalBalance - b.finalBalance);
+      const worstSession = sortedByBalance[0];
+      const medianSession = sortedByBalance[Math.floor(sortedByBalance.length / 2)];
+      const bestSession = sortedByBalance[sortedByBalance.length - 1];
+
+      const summary = {
+        params,
+        sessions,
+        bestSession,
+        medianSession,
+        worstSession,
+        breakEvenPct: (countBreakEven / params.seedCount) * 100,
+        profitPct: (countProfit / params.seedCount) * 100,
+        targetPct: (countTarget / params.seedCount) * 100,
+        stopLossPct: (countStopLoss / params.seedCount) * 100,
+        bustPct: (countBust / params.seedCount) * 100,
+        avgFinalBalance: sumFinalBalance / params.seedCount,
+        medianFinalBalance: medianSession.finalBalance,
+        avgSpinsUsed: sumSpinsUsed / params.seedCount,
+        actualRtp: sumTotalBet > 0 ? (sumTotalWin / sumTotalBet) * 100 : 0,
+        actualHitRate: sumSpinsUsed > 0 ? (sumWinSpins / sumSpinsUsed) * 100 : 0,
+        actualFsRate: sumSpinsUsed > 0 ? (sumFsTriggers / sumSpinsUsed) * 100 : 0,
+        sessionWithFsPct: (countSessionWithFs / params.seedCount) * 100,
+        totalSpinsSimulated: sumSpinsUsed,
+        aggCategories
+      };
+
+      currentSimResults = summary;
+
+      // Jalankan juga simulasi komparasi cepat untuk seluruh preset [10, 30, 50, 80, 100, 1000]
+      runPresetComparison(params);
+
+      // Update seluruh UI
+      updateKpiCards(summary);
+      updateDecisionSupportBox(summary);
+      renderTrajectoryChart(summary);
+      renderDistributionChart(summary);
+      renderPresetChartAndTable();
+      renderHistoryTable();
+    }
+
+    function runPresetComparison(baseParams) {
+      // Gunakan sampel 600 seed per preset agar eksekusi 1000 spin tetap instan (<50ms)
+      const compSeedCount = Math.min(baseParams.seedCount, 600);
+      currentPresetResults = PRESET_SPINS.map(spinPreset => {
+        const p = { ...baseParams, spinCount: spinPreset };
+        let beCount = 0;
+        let tgtCount = 0;
+        let slCount = 0;
+        let sumBal = 0;
+        const bals = [];
+
+        for (let i = 0; i < compSeedCount; i++) {
+          const seedId = (baseParams.baseSeed + Math.imul(i + 777, 1013904223)) >>> 0;
+          const r = simulateSingleSession(seedId, p, false);
+          if (r.finalBalance >= p.modal) beCount++;
+          if (r.stopReason === 'TARGET') tgtCount++;
+          if (r.stopReason === 'STOPLOSS' || r.stopReason === 'BUST') slCount++;
+          sumBal += r.finalBalance;
+          bals.push(r.finalBalance);
+        }
+
+        bals.sort((a, b) => a - b);
+        return {
+          spinCount: spinPreset,
+          breakEvenPct: (beCount / compSeedCount) * 100,
+          targetPct: (tgtCount / compSeedCount) * 100,
+          stopLossPct: (slCount / compSeedCount) * 100,
+          avgBalance: sumBal / compSeedCount,
+          medianBalance: bals[Math.floor(bals.length / 2)]
+        };
+      });
+    }
+
+    // =========================================================================
+    // 6. UPDATE KARTU METRIK & KOTAK SARAN PENGAMBILAN KEPUTUSAN DINAMIS
+    // =========================================================================
+    function updateKpiCards(s) {
+      document.getElementById('kpiBreakEvenRate').textContent = formatPct(s.breakEvenPct, 1);
+      document.getElementById('kpiBreakEvenSub').textContent = `Dari ${s.params.seedCount.toLocaleString('id-ID')} variasi seed`;
+
+      document.getElementById('kpiProfitRate').textContent = formatPct(s.profitPct, 1);
+      document.getElementById('kpiTargetRateSub').textContent = s.params.target > 0
+        ? `Capai Target (${formatRupiah(s.params.target)}): ${formatPct(s.targetPct, 1)}`
+        : 'Target profit tidak diaktifkan';
+
+      document.getElementById('kpiStopLossRate').textContent = formatPct(s.stopLossPct, 1);
+      document.getElementById('kpiStopLossSub').textContent = `Saldo habis (< 1 bet): ${formatPct(s.bustPct, 1)}`;
+
+      document.getElementById('kpiAvgBalance').textContent = formatRupiah(s.avgFinalBalance);
+      document.getElementById('kpiMedianBalance').textContent = `Median Saldo: ${formatRupiah(s.medianFinalBalance)}`;
+
+      document.getElementById('kpiMaxBalance').textContent = formatRupiah(s.bestSession.finalBalance);
+      document.getElementById('kpiBestSeedBadge').textContent = `Seed #${s.bestSession.seedId}`;
+      document.getElementById('kpiMaxWinSpin').textContent = `Max Single Spin: ${s.bestSession.maxSingleMult.toFixed(1)}x`;
+
+      document.getElementById('kpiMinBalance').textContent = formatRupiah(s.worstSession.finalBalance);
+      document.getElementById('kpiWorstSeedBadge').textContent = `Seed #${s.worstSession.seedId}`;
+      document.getElementById('kpiAvgSpinsUsed').textContent = `Rata-rata spin terpakai: ${s.avgSpinsUsed.toFixed(1)} / ${s.params.spinCount}`;
+
+      document.getElementById('kpiActualRtp').textContent = formatPct(s.actualRtp, 2);
+      document.getElementById('kpiActualHitRate').textContent = `Hit Rate Aktual: ${formatPct(s.actualHitRate, 2)}`;
+
+      document.getElementById('kpiFreeSpinFreq').textContent = formatPct(s.actualFsRate, 2);
+      document.getElementById('kpiFreeSpinSessionPct').textContent = `Sesi dapat Free Spins: ${formatPct(s.sessionWithFsPct, 1)}`;
+    }
+
+    function updateDecisionSupportBox(s) {
+      const p = s.params;
+      const bankrollRatio = p.modal / p.bet; // Berapa kali bet modal Anda bertahan
+      const slBufferSpins = p.stopLoss > 0 ? (p.modal - p.stopLoss) / p.bet : bankrollRatio;
+      const targetGainPct = p.target > 0 ? ((p.target - p.modal) / p.modal) * 100 : 0;
+      const expectedLoss = s.avgSpinsUsed * p.bet * (1 - MW2_SPEC.overallRtp);
+
+      // Penilaian Status Risiko Keseluruhan
+      const badge = document.getElementById('riskVerdictBadge');
+      if (bankrollRatio < 40 || s.stopLossPct > 55) {
+        badge.className = 'self-start sm:self-center text-xs font-bold px-3 py-1 rounded-md bg-[#c61832]/10 text-[#c61832]';
+        badge.textContent = 'Risiko Tinggi — Buffer Modal Terlalu Tipis';
+      } else if (p.spinCount >= 500 && p.target === 0) {
+        badge.className = 'self-start sm:self-center text-xs font-bold px-3 py-1 rounded-md bg-[#f39c12]/15 text-[#b45309]';
+        badge.textContent = 'Waspada Erosi RTP — Sesi Terlalu Panjang Tanpa Target';
+      } else if (bankrollRatio >= 75 && s.stopLossPct <= 35 && p.target > p.modal) {
+        badge.className = 'self-start sm:self-center text-xs font-bold px-3 py-1 rounded-md bg-[#10b981]/15 text-[#047857]';
+        badge.textContent = 'Konfigurasi Seimbang — Manajemen Risiko Terkendali';
+      } else {
+        badge.className = 'self-start sm:self-center text-xs font-bold px-3 py-1 rounded-md bg-[#0081d6]/15 text-[#0369a1]';
+        badge.textContent = 'Moderasi Varians — Perlu Disiplin Batas Sesi';
+      }
+
+      // 4 Poin Analisis Dinamis
+      const advice1 = bankrollRatio < 50
+        ? `Modal Anda (<strong>${formatRupiah(p.modal)}</strong>) hanya setara <strong>${bankrollRatio.toFixed(0)}x nilai bet</strong> (${formatRupiah(p.bet)}). Pada game dengan hit rate 29,90% dan siklus Free Spins ~1 per 217 spin, buffer di bawah 50x bet sangat rentan habis sebelum sempat menemui ronde cascade besar. <em>Saran:</em> turunkan nilai bet atau naikkan modal minimal ke ${formatRupiah(p.bet * 75)}.`
+        : `Modal Anda setara <strong>${bankrollRatio.toFixed(0)}x nilai bet</strong>. Rasio ini memberikan ketahanan yang memadai untuk menyerap deretan spin kosong (zonk) normal sambil menunggu fitur <em>Gold Plated Wild</em> dan multiplier beruntun bekerja.`;
+
+      const advice2 = p.stopLoss > 0
+        ? `Dengan Stop-Loss di <strong>${formatRupiah(p.stopLoss)}</strong>, ruang toleransi rugi Anda adalah <strong>${formatRupiah(p.modal - p.stopLoss)}</strong> (${slBufferSpins.toFixed(0)}x bet), yang memicu stop-loss pada <strong>${formatPct(s.stopLossPct, 1)}</strong> sesi. ${slBufferSpins < 20 ? 'Jarak ini terlalu sempit sehingga sering terpicu oleh fluktuasi normal.' : 'Batas ini efektif mencegah kerugian total jika seed sedang berada di fase kering.'}`
+        : `Anda tidak mengaktifkan batas Stop-Loss. Dalam simulasi ini, <strong>${formatPct(s.bustPct, 1)}</strong> sesi berakhir kehabisan saldo (&lt; 1 bet). <em>Saran:</em> tetapkan Stop-Loss sekitar 30%–40% di bawah modal awal (sekitar <strong>${formatRupiah(p.modal * 0.65)}</strong>).`;
+
+      const advice3 = p.spinCount <= 50
+        ? `Pada durasi singkat (<strong>${p.spinCount} spin</strong>), peluang balik modal tercatat <strong>${formatPct(s.breakEvenPct, 1)}</strong>. Strategi sesi pendek bergantung pada keberuntungan menangkap 1–2 kali cascade awal; jika dalam ${p.spinCount} spin target belum tercapai, berhenti sejenak jauh lebih disiplin daripada memaksakan spin lanjutan tanpa batas.`
+        : `Pada durasi panjang (<strong>${p.spinCount} spin</strong>), ekspektasi matematis (-3,05% per spin) mulai menarik rata-rata saldo turun sebesar <strong>~${formatRupiah(expectedLoss)}</strong>. Tanpa penguncian profit saat saldo melonjak, kemenangan besar di tengah sesi berisiko tergerus kembali pada sisa spin berikutnya.`;
+
+      const advice4 = p.target > p.modal
+        ? `Target saldo <strong>${formatRupiah(p.target)}</strong> (+${targetGainPct.toFixed(0)}%) berhasil dicapai pada <strong>${formatPct(s.targetPct, 1)}</strong> variasi seed. Jika metode ini diterapkan, kunci utama keberhasilan adalah <strong>segera mengakhiri sesi begitu target tercapai</strong> dan tidak mengembalikan profit ke putaran berikutnya.`
+        : `Anda belum memasang Target Saldo Profit. Karena kemenangan besar Mahjong Ways 2 bersifat lonjakan sesaat (<em>right-skewed</em>), tetapkan target profit realistis sekitar +25% hingga +50% (misal <strong>${formatRupiah(p.modal * 1.35)}</strong>) untuk mengamankan hasil saat varians positif terjadi.`;
+
+      document.getElementById('decisionSupportContent').innerHTML = `
+        <div class="p-3.5 rounded-lg bg-slate-50 border border-slate-200">
+          <div class="font-bold text-slate-900 mb-1 flex items-center gap-1.5">
+            <i class="fa-solid fa-layer-group text-[#3029ba]"></i> 1. Evaluasi Kecukupan Modal vs. Bet
+          </div>
+          <p class="text-xs leading-relaxed text-slate-600">${advice1}</p>
+        </div>
+        <div class="p-3.5 rounded-lg bg-slate-50 border border-slate-200">
+          <div class="font-bold text-slate-900 mb-1 flex items-center gap-1.5">
+            <i class="fa-solid fa-shield-cat text-[#c61832]"></i> 2. Analisis Efektivitas Stop-Loss
+          </div>
+          <p class="text-xs leading-relaxed text-slate-600">${advice2}</p>
+        </div>
+        <div class="p-3.5 rounded-lg bg-slate-50 border border-slate-200">
+          <div class="font-bold text-slate-900 mb-1 flex items-center gap-1.5">
+            <i class="fa-solid fa-stopwatch text-[#0081d6]"></i> 3. Dampak Durasi ${p.spinCount} Spin Terhadap Saldo
+          </div>
+          <p class="text-xs leading-relaxed text-slate-600">${advice3}</p>
+        </div>
+        <div class="p-3.5 rounded-lg bg-slate-50 border border-slate-200">
+          <div class="font-bold text-slate-900 mb-1 flex items-center gap-1.5">
+            <i class="fa-solid fa-bullseye text-[#10b981]"></i> 4. Disiplin Take-Profit & Eksekusi
+          </div>
+          <p class="text-xs leading-relaxed text-slate-600">${advice4}</p>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 7. RENDER GRAFIK CHART.JS (FLAT UI PALETTE)
+    // =========================================================================
+    function downsampleArray(arr, maxPoints = 60) {
+      if (arr.length <= maxPoints) {
+        return {
+          labels: arr.map((_, idx) => `Spin ${idx}`),
+          values: arr
+        };
+      }
+      const step = (arr.length - 1) / (maxPoints - 1);
+      const labels = [];
+      const values = [];
+      for (let i = 0; i < maxPoints; i++) {
+        const idx = Math.round(i * step);
+        labels.push(`Spin ${idx}`);
+        values.push(arr[idx]);
+      }
+      return { labels, values };
+    }
+
+    function renderTrajectoryChart(s) {
+      const ctx = document.getElementById('trajectoryChart').getContext('2d');
+      if (trajectoryChartInstance) trajectoryChartInstance.destroy();
+
+      const maxLen = Math.max(
+        s.bestSession.balanceCurve.length,
+        s.medianSession.balanceCurve.length,
+        s.worstSession.balanceCurve.length
+      );
+
+      // Pad array yang berhenti lebih awal (karena Target/Stop-Loss) agar garis tetap lurus hingga akhir sumbu X
+      const padCurve = (curve) => {
+        const copy = [...curve];
+        const lastVal = copy[copy.length - 1];
+        while (copy.length < maxLen) copy.push(lastVal);
+        return copy;
+      };
+
+      const bestDs = downsampleArray(padCurve(s.bestSession.balanceCurve), 55);
+      const medDs = downsampleArray(padCurve(s.medianSession.balanceCurve), 55);
+      const worstDs = downsampleArray(padCurve(s.worstSession.balanceCurve), 55);
+      const modalLine = bestDs.labels.map(() => s.params.modal);
+
+      trajectoryChartInstance = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: bestDs.labels,
+          datasets: [
+            {
+              label: `Best Seed (#${s.bestSession.seedId})`,
+              data: bestDs.values,
+              borderColor: '#10b981',
+              backgroundColor: 'rgba(16, 185, 129, 0.08)',
+              borderWidth: 2.2,
+              pointRadius: 0,
+              tension: 0.15
+            },
+            {
+              label: `Median Seed (#${s.medianSession.seedId})`,
+              data: medDs.values,
+              borderColor: '#3029ba',
+              backgroundColor: 'rgba(48, 41, 186, 0.08)',
+              borderWidth: 2.2,
+              pointRadius: 0,
+              tension: 0.15
+            },
+            {
+              label: `Worst Seed (#${s.worstSession.seedId})`,
+              data: worstDs.values,
+              borderColor: '#c61832',
+              backgroundColor: 'rgba(198, 24, 50, 0.08)',
+              borderWidth: 2,
+              pointRadius: 0,
+              tension: 0.15
+            },
+            {
+              label: 'Modal Awal',
+              data: modalLine,
+              borderColor: '#95a5a6',
+              borderDash: [5, 5],
+              borderWidth: 1.5,
+              pointRadius: 0
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: {
+              position: 'top',
+              labels: { boxWidth: 12, font: { size: 11, family: 'Poppins' } }
+            },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => `${ctx.dataset.label}: ${formatRupiah(ctx.parsed.y)}`
+              }
+            }
+          },
+          scales: {
+            x: {
+              grid: { display: false },
+              ticks: { maxTicksLimit: 8, font: { size: 10 } }
+            },
+            y: {
+              grid: { color: '#f1f5f9' },
+              ticks: {
+                font: { size: 10 },
+                callback: (val) => 'Rp ' + (val / 1000).toFixed(0) + 'k'
+              }
+            }
+          }
+        }
+      });
+    }
+
+    function renderPresetChartAndTable() {
+      const ctx = document.getElementById('presetComparisonChart').getContext('2d');
+      if (presetChartInstance) presetChartInstance.destroy();
+
+      const labels = currentPresetResults.map(r => `${r.spinCount} Spin`);
+      const beData = currentPresetResults.map(r => Number(r.breakEvenPct.toFixed(1)));
+      const tgtData = currentPresetResults.map(r => Number(r.targetPct.toFixed(1)));
+      const slData = currentPresetResults.map(r => Number(r.stopLossPct.toFixed(1)));
+
+      presetChartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [
+            {
+              label: 'Balik Modal (%)',
+              data: beData,
+              backgroundColor: '#3029ba',
+              borderRadius: 4
+            },
+            {
+              label: 'Capai Target (%)',
+              data: tgtData,
+              backgroundColor: '#10b981',
+              borderRadius: 4
+            },
+            {
+              label: 'Kena Stop-Loss (%)',
+              data: slData,
+              backgroundColor: '#c61832',
+              borderRadius: 4
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: {
+              position: 'top',
+              labels: { boxWidth: 12, font: { size: 11, family: 'Poppins' } }
+            },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => `${ctx.dataset.label}: ${ctx.parsed.y}%`
+              }
+            }
+          },
+          scales: {
+            x: { grid: { display: false }, ticks: { font: { size: 10 } } },
+            y: {
+              beginAtZero: true,
+              max: 100,
+              grid: { color: '#f1f5f9' },
+              ticks: { font: { size: 10 }, callback: (v) => v + '%' }
+            }
+          }
+        }
+      });
+
+      // Render Tabel Matriks Perbandingan Preset
+      const activeSpin = currentSimResults.params.spinCount;
+      const tbody = document.getElementById('presetTableBody');
+      tbody.innerHTML = currentPresetResults.map(row => {
+        const isCurrent = row.spinCount === activeSpin;
+        return `
+          <tr class="${isCurrent ? 'bg-[#3029ba]/5 font-semibold' : 'hover:bg-slate-50'}">
+            <td class="py-2.5 px-3 text-slate-900">
+              ${row.spinCount} Spin
+              ${isCurrent ? '<span class="ml-1 text-[10px] px-1.5 py-0.5 rounded bg-[#3029ba] text-white">Aktif</span>' : ''}
+            </td>
+            <td class="py-2.5 px-3 text-[#3029ba] font-semibold">${formatPct(row.breakEvenPct, 1)}</td>
+            <td class="py-2.5 px-3 text-[#10b981] font-semibold">${formatPct(row.targetPct, 1)}</td>
+            <td class="py-2.5 px-3 text-[#c61832] font-semibold">${formatPct(row.stopLossPct, 1)}</td>
+            <td class="py-2.5 px-3 text-slate-700">${formatRupiah(row.avgBalance)}</td>
+            <td class="py-2.5 px-3 text-slate-700">${formatRupiah(row.medianBalance)}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderDistributionChart(s) {
+      const ctx = document.getElementById('distributionChart').getContext('2d');
+      if (distChartInstance) distChartInstance.destroy();
+
+      const total = Math.max(1, s.totalSpinsSimulated);
+      const c = s.aggCategories;
+      const pcts = [
+        (c.zonk / total) * 100,
+        (c.small / total) * 100,
+        (c.medium / total) * 100,
+        (c.high / total) * 100,
+        (c.big / total) * 100,
+        (c.mega / total) * 100,
+        (c.superMega / total) * 100
+      ].map(v => Number(v.toFixed(2)));
+
+      distChartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: [
+            '0x (Zonk)',
+            '>0x - 2x',
+            '2x - 10x',
+            '10x - 20x',
+            '20x-35x (Big)',
+            '35x-50x (Mega)',
+            '>50x (Super)'
+          ],
+          datasets: [{
+            label: 'Proporsi Spin (%)',
+            data: pcts,
+            backgroundColor: [
+              '#95a5a6',
+              '#0081d6',
+              '#3029ba',
+              '#6366f1',
+              '#f39c12',
+              '#10b981',
+              '#c61832'
+            ],
+            borderRadius: 4
+          }]
+        },
+        options: {
+          indexAxis: 'y',
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => ` ${ctx.parsed.x}% dari total spin`
+              }
+            }
+          },
+          scales: {
+            x: {
+              beginAtZero: true,
+              grid: { color: '#f1f5f9' },
+              ticks: { font: { size: 10 }, callback: (v) => v + '%' }
+            },
+            y: {
+              grid: { display: false },
+              ticks: { font: { size: 10, weight: '500' } }
+            }
+          }
+        }
+      });
+    }
+
+    // =========================================================================
+    // 8. RENDER TABEL HISTORY SEED & MODAL INSPEKSI PER-SPIN
+    // =========================================================================
+    function formatStopReasonBadge(reason) {
+      switch (reason) {
+        case 'TARGET':
+          return '<span class="px-2 py-0.5 rounded text-[11px] font-semibold bg-[#10b981]/15 text-[#047857]">Capai Target</span>';
+        case 'STOPLOSS':
+          return '<span class="px-2 py-0.5 rounded text-[11px] font-semibold bg-[#c61832]/15 text-[#c61832]">Stop-Loss</span>';
+        case 'BUST':
+          return '<span class="px-2 py-0.5 rounded text-[11px] font-semibold bg-[#c61832] text-white">Saldo Habis</span>';
+        default:
+          return '<span class="px-2 py-0.5 rounded text-[11px] font-semibold bg-slate-100 text-slate-600">Selesai Spin</span>';
+      }
+    }
+
+    function renderHistoryTable() {
+      if (!currentSimResults) return;
+      const filter = document.getElementById('historyFilter').value;
+      const modal = currentSimResults.params.modal;
+
+      const filtered = currentSimResults.sessions.filter(item => {
+        if (filter === 'PROFIT') return item.finalBalance >= modal;
+        if (filter === 'TARGET') return item.stopReason === 'TARGET';
+        if (filter === 'STOPLOSS') return item.stopReason === 'STOPLOSS' || item.stopReason === 'BUST';
+        if (filter === 'LOSS') return item.finalBalance < modal;
+        return true;
+      });
+
+      const slice = filtered.slice(0, 100);
+      const tbody = document.getElementById('historyTableBody');
+
+      if (slice.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="10" class="py-6 text-center text-slate-400">Tidak ada variasi seed yang cocok dengan filter ini.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = slice.map(row => {
+        const plClass = row.netPL >= 0 ? 'text-[#10b981] font-semibold' : 'text-[#c61832] font-semibold';
+        const plSign = row.netPL > 0 ? '+' : '';
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="py-2.5 px-3 font-mono font-semibold text-slate-800">#${row.seedId}</td>
+            <td class="py-2.5 px-3 text-slate-700">${row.spinsUsed}</td>
+            <td class="py-2.5 px-3 text-slate-600">${formatRupiah(row.totalBet)}</td>
+            <td class="py-2.5 px-3 text-slate-700">${formatRupiah(row.totalWin)}</td>
+            <td class="py-2.5 px-3 font-bold text-slate-900">${formatRupiah(row.finalBalance)}</td>
+            <td class="py-2.5 px-3 ${plClass}">${plSign}${formatRupiah(row.netPL)}</td>
+            <td class="py-2.5 px-3 text-slate-700">${row.maxSingleMult.toFixed(1)}x</td>
+            <td class="py-2.5 px-3 text-[#f39c12] font-semibold">${row.fsTriggers}x</td>
+            <td class="py-2.5 px-3">${formatStopReasonBadge(row.stopReason)}</td>
+            <td class="py-2.5 px-3 text-right">
+              <button type="button" onclick="inspectSeedDetail(${row.seedId})" class="px-2.5 py-1 rounded bg-[#3029ba]/10 hover:bg-[#3029ba] text-[#3029ba] hover:text-white font-semibold transition">
+                Lihat Spin
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function inspectSeedDetail(seedId) {
+      if (!currentSimResults) return;
+      // Jalankan ulang seed tersebut dengan perekaman log spin penuh (deterministik!)
+      const detail = simulateSingleSession(seedId, currentSimResults.params, true);
+
+      document.getElementById('modalSeedTitle').textContent = `Inspeksi Detail Spin — Seed #${seedId}`;
+      document.getElementById('modalSeedSubtitle').textContent =
+        `Modal Awal: ${formatRupiah(currentSimResults.params.modal)} | Saldo Akhir: ${formatRupiah(detail.finalBalance)} | Total Spin: ${detail.spinsUsed}`;
+
+      const tbody = document.getElementById('modalSpinTableBody');
+      tbody.innerHTML = detail.spinLogs.map(log => {
+        let typeBadge = '<span class="text-slate-400">Zonk (0x)</span>';
+        if (log.eventType === 'Free Spins') {
+          typeBadge = '<span class="px-2 py-0.5 rounded bg-[#f39c12]/15 text-[#b45309] font-semibold">Free Spins Feature</span>';
+        } else if (log.eventType === 'Big/Mega Cascade') {
+          typeBadge = '<span class="px-2 py-0.5 rounded bg-[#10b981]/15 text-[#047857] font-semibold">Big/Mega Cascade</span>';
+        } else if (log.eventType === 'Main Hit') {
+          typeBadge = '<span class="px-2 py-0.5 rounded bg-[#0081d6]/15 text-[#0369a1] font-semibold">Main Game Hit</span>';
+        }
+
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="py-2 px-3 font-semibold text-slate-700">${log.spin}</td>
+            <td class="py-2 px-3 font-mono text-slate-500">${log.u.toFixed(6)}</td>
+            <td class="py-2 px-3">${typeBadge}</td>
+            <td class="py-2 px-3 font-semibold ${log.mult > 0 ? 'text-slate-900' : 'text-slate-400'}">${log.mult.toFixed(2)}x</td>
+            <td class="py-2 px-3 font-semibold ${log.payout > 0 ? 'text-[#10b981]' : 'text-slate-400'}">${formatRupiah(log.payout)}</td>
+            <td class="py-2 px-3 font-bold text-slate-800">${formatRupiah(log.balance)}</td>
+          </tr>
+        `;
+      }).join('');
+
+      const modalEl = document.getElementById('seedDetailModal');
+      modalEl.classList.remove('hidden');
+      modalEl.classList.add('flex');
+    }
+
+    function closeSeedModal() {
+      const modalEl = document.getElementById('seedDetailModal');
+      modalEl.classList.add('hidden');
+      modalEl.classList.remove('flex');
+    }
+
+    // =========================================================================
+    // 9. EKSPOR WORKBOOK MULTI-SHEET KE .XLSX (SHEETJS)
+    // =========================================================================
+    function exportSimulationToExcel() {
+      if (!currentSimResults) {
+        showToast('Jalankan simulasi terlebih dahulu sebelum mengekspor.', 'warning');
+        return;
+      }
+
+      const s = currentSimResults;
+      const p = s.params;
+      const wb = XLSX.utils.book_new();
+
+      // Sheet 1: Ringkasan & Parameter
+      const summaryRows = [
+        ['PARAMETER & RINGKASAN ANALISA MONTE CARLO — MAHJONG WAYS 2'],
+        ['Tanggal Generate', new Date().toLocaleString('id-ID')],
+        [],
+        ['PARAMETER INPUT', 'NILAI'],
+        ['Nilai per Bet (Rp)', p.bet],
+        ['Modal Awal (Rp)', p.modal],
+        ['Batas Stop-Loss (Rp)', p.stopLoss],
+        ['Target Saldo Profit (Rp)', p.target],
+        ['Jumlah Spin per Sesi', p.spinCount],
+        ['Jumlah Variasi Seed', p.seedCount],
+        ['Base Seed Awal', p.baseSeed],
+        [],
+        ['METRIK HASIL SIMULASI', 'NILAI'],
+        ['Peluang Kembali Modal (>= Modal Awal) %', Number(s.breakEvenPct.toFixed(2))],
+        ['Peluang Profit Bersih (> Modal Awal) %', Number(s.profitPct.toFixed(2))],
+        ['Peluang Mencapai Target Profit %', Number(s.targetPct.toFixed(2))],
+        ['Peluang Terkena Stop-Loss / Habis %', Number(s.stopLossPct.toFixed(2))],
+        ['Rata-Rata Saldo Akhir (Rp)', Math.round(s.avgFinalBalance)],
+        ['Median Saldo Akhir (Rp)', Math.round(s.medianFinalBalance)],
+        ['Saldo Tertinggi / Best Seed (Rp)', Math.round(s.bestSession.finalBalance)],
+        ['Saldo Terendah / Worst Seed (Rp)', Math.round(s.worstSession.finalBalance)],
+        ['RTP Simulasi Aktual % (Ref: 96.95%)', Number(s.actualRtp.toFixed(2))],
+        ['Hit Rate Simulasi Aktual % (Ref: 29.90%)', Number(s.actualHitRate.toFixed(2))],
+        ['Frekuensi Free Spins Aktual % (Ref: 0.46%)', Number(s.actualFsRate.toFixed(2))]
+      ];
+      const wsSummary = XLSX.utils.aoa_to_sheet(summaryRows);
+      XLSX.utils.book_append_sheet(wb, wsSummary, 'Ringkasan_Analisa');
+
+      // Sheet 2: Perbandingan Preset Spin
+      const presetRows = currentPresetResults.map(r => ({
+        'Batas_Spin': r.spinCount,
+        'Peluang_Balik_Modal_Pct': Number(r.breakEvenPct.toFixed(2)),
+        'Peluang_Capai_Target_Pct': Number(r.targetPct.toFixed(2)),
+        'Peluang_Stop_Loss_Pct': Number(r.stopLossPct.toFixed(2)),
+        'Rata_Rata_Saldo_Rp': Math.round(r.avgBalance),
+        'Median_Saldo_Rp': Math.round(r.medianBalance)
+      }));
+      const wsPreset = XLSX.utils.json_to_sheet(presetRows);
+      XLSX.utils.book_append_sheet(wb, wsPreset, 'Perbandingan_Preset_Spin');
+
+      // Sheet 3: History Semua Variasi Seed
+      const historyRows = s.sessions.map(item => ({
+        'Seed_ID': item.seedId,
+        'Spin_Terpakai': item.spinsUsed,
+        'Total_Bet_Rp': Math.round(item.totalBet),
+        'Total_Win_Rp': Math.round(item.totalWin),
+        'Saldo_Akhir_Rp': Math.round(item.finalBalance),
+        'Net_Profit_Loss_Rp': Math.round(item.netPL),
+        'Max_Single_Win_Mult': Number(item.maxSingleMult.toFixed(2)),
+        'Jumlah_Free_Spins': item.fsTriggers,
+        'Max_Drawdown_Rp': Math.round(item.maxDrawdown),
+        'Status_Berhenti': item.stopReason
+      }));
+      const wsHistory = XLSX.utils.json_to_sheet(historyRows);
+      XLSX.utils.book_append_sheet(wb, wsHistory, 'History_Variasi_Seed');
+
+      // Sheet 4: Log Spin Detail dari Best Seed (untuk memudahkan uji impor kembali)
+      const bestDetail = simulateSingleSession(s.bestSession.seedId, p, true);
+      const bestSpinRows = bestDetail.spinLogs.map(l => ({
+        'Spin': l.spin,
+        'Seed_ID': s.bestSession.seedId,
+        'PRNG_u': Number(l.u.toFixed(6)),
+        'Tipe_Kejadian': l.eventType,
+        'Bet': p.bet,
+        'Multiplier': Number(l.mult.toFixed(2)),
+        'Win': Math.round(l.payout),
+        'Saldo': Math.round(l.balance)
+      }));
+      const wsBestSpins = XLSX.utils.json_to_sheet(bestSpinRows);
+      XLSX.utils.book_append_sheet(wb, wsBestSpins, 'Detail_Spin_Best_Seed');
+
+      const filename = `Simulasi_MW2_Bet${p.bet}_Modal${p.modal}_${p.spinCount}Spin.xlsx`;
+      XLSX.writeFile(wb, filename);
+      showToast(`Berhasil mengekspor workbook "${filename}" (4 sheet).`, 'success');
+    }
+
+    // =========================================================================
+    // 10. IMPOR & ANALISA FILE .XLS / .XLSX DARI LUAR
+    // =========================================================================
+    function downloadExcelTemplate() {
+      // Buat template contoh berisi 60 baris riwayat spin realistis
+      const sampleParams = { bet: 400, modal: 40000, stopLoss: 0, target: 0, spinCount: 60 };
+      const sampleSim = simulateSingleSession(202607, sampleParams, true);
+
+      const rows = sampleSim.spinLogs.map(l => ({
+        Spin: l.spin,
+        Bet: sampleParams.bet,
+        Win: Math.round(l.payout),
+        Multiplier: Number(l.mult.toFixed(2)),
+        Keterangan: l.eventType,
+        Saldo: Math.round(l.balance)
+      }));
+
+      const wb = XLSX.utils.book_new();
+      const ws = XLSX.utils.json_to_sheet(rows);
+      XLSX.utils.book_append_sheet(wb, ws, 'Data_Spin_Eksternal');
+      XLSX.writeFile(wb, 'Template_History_Spin_MW2.xlsx');
+      showToast('Template .XLSX berhasil diunduh. Silakan unggah kembali untuk menguji analisa!', 'success');
+    }
+
+    function loadSampleExternalData() {
+      const sampleParams = { bet: 400, modal: 40000, stopLoss: 0, target: 0, spinCount: 80 };
+      const sampleSim = simulateSingleSession(889911, sampleParams, true);
+      const rows = sampleSim.spinLogs.map(l => ({
+        Spin: l.spin,
+        Bet: sampleParams.bet,
+        Win: Math.round(l.payout),
+        Multiplier: Number(l.mult.toFixed(2)),
+        Keterangan: l.eventType,
+        Saldo: Math.round(l.balance)
+      }));
+
+      const wb = XLSX.utils.book_new();
+      const ws = XLSX.utils.json_to_sheet(rows);
+      XLSX.utils.book_append_sheet(wb, ws, 'Contoh_Data_80_Spin');
+
+      importedWorkbook = wb;
+      importedFileNameStr = 'Contoh_Data_Eksternal_80Spin.xlsx';
+      populateSheetSelector();
+      showToast('Contoh data eksternal berhasil dimuat dan dianalisa.', 'success');
+    }
+
+    function handleExcelUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          const data = new Uint8Array(e.target.result);
+          importedWorkbook = XLSX.read(data, { type: 'array' });
+          importedFileNameStr = file.name;
+          populateSheetSelector();
+          showToast(`File "${file.name}" berhasil dibaca.`, 'success');
+        } catch (err) {
+          showToast('Gagal membaca file Excel. Pastikan format .xlsx / .xls / .csv valid.', 'error');
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    function populateSheetSelector() {
+      if (!importedWorkbook) return;
+      const selector = document.getElementById('sheetSelector');
+      selector.innerHTML = importedWorkbook.SheetNames.map(name =>
+        `<option value="${name}">${name}</option>`
+      ).join('');
+
+      // Jika file hasil ekspor simulator ini sendiri diunggah, otomatis pilih sheet Detail_Spin atau History
+      if (importedWorkbook.SheetNames.includes('Detail_Spin_Best_Seed')) {
+        selector.value = 'Detail_Spin_Best_Seed';
+      } else if (importedWorkbook.SheetNames.includes('History_Variasi_Seed')) {
+        selector.value = 'History_Variasi_Seed';
+      }
+
+      document.getElementById('excelAnalysisContainer').classList.remove('hidden');
+      analyzeSelectedExcelSheet();
+    }
+
+    function findMatchingKey(objKeys, candidates) {
+      for (const cand of candidates) {
+        const found = objKeys.find(k => k.toLowerCase().replace(/[^a-z0-9]/g, '').includes(cand));
+        if (found) return found;
+      }
+      return null;
+    }
+
+    function analyzeSelectedExcelSheet() {
+      if (!importedWorkbook) return;
+      const sheetName = document.getElementById('sheetSelector').value;
+      const sheet = importedWorkbook.Sheets[sheetName];
+      const jsonRows = XLSX.utils.sheet_to_json(sheet, { defval: 0 });
+
+      document.getElementById('importedFileName').textContent = importedFileNameStr;
+
+      if (!jsonRows || jsonRows.length === 0) {
+        document.getElementById('importedFileMeta').textContent = 'Sheet kosong atau tidak memiliki header tabel.';
+        showToast('Sheet yang dipilih tidak memiliki data baris.', 'warning');
+        return;
+      }
+
+      const keys = Object.keys(jsonRows[0]);
+      const betKey = findMatchingKey(keys, ['totalbet', 'bet', 'taruhan', 'stake']);
+      const winKey = findMatchingKey(keys, ['totalwin', 'win', 'payout', 'menang', 'kemenangan']);
+      const multKey = findMatchingKey(keys, ['multiplier', 'mult', 'kelipatan', 'maxsinglewin']);
+      const balKey = findMatchingKey(keys, ['saldoakhir', 'saldo', 'balance']);
+
+      let totalRows = 0;
+      let sumBet = 0;
+      let sumWin = 0;
+      let winCount = 0;
+      let maxWinAmount = 0;
+      let maxWinMult = 0;
+
+      let runningNet = 0;
+      let peakNet = 0;
+      let maxDrawdown = 0;
+      const curveLabels = [];
+      const curveValues = [];
+
+      const distCounts = { zonk: 0, small: 0, medium: 0, high: 0, bigPlus: 0 };
+
+      jsonRows.forEach((row, idx) => {
+        const betVal = betKey ? Math.max(0, parseFloat(row[betKey]) || 0) : 400;
+        let winVal = winKey ? Math.max(0, parseFloat(row[winKey]) || 0) : 0;
+        let multVal = multKey ? Math.max(0, parseFloat(row[multKey]) || 0) : (betVal > 0 ? winVal / betVal : 0);
+
+        if (!winKey && multKey && betVal > 0) {
+          winVal = multVal * betVal;
+        }
+
+        totalRows++;
+        sumBet += betVal;
+        sumWin += winVal;
+        if (winVal > 0) winCount++;
+
+        if (winVal > maxWinAmount) maxWinAmount = winVal;
+        if (multVal > maxWinMult) maxWinMult = multVal;
+
+        if (multVal === 0) distCounts.zonk++;
+        else if (multVal <= 2) distCounts.small++;
+        else if (multVal <= 10) distCounts.medium++;
+        else if (multVal <= 20) distCounts.high++;
+        else distCounts.bigPlus++;
+
+        if (balKey && row[balKey] !== undefined && row[balKey] !== '') {
+          const balVal = parseFloat(row[balKey]) || 0;
+          curveLabels.push(`#${idx + 1}`);
+          curveValues.push(balVal);
+          if (idx === 0) peakNet = balVal;
+          if (balVal > peakNet) peakNet = balVal;
+          const dd = peakNet - balVal;
+          if (dd > maxDrawdown) maxDrawdown = dd;
+        } else {
+          runningNet += (winVal - betVal);
+          curveLabels.push(`#${idx + 1}`);
+          curveValues.push(runningNet);
+          if (runningNet > peakNet) peakNet = runningNet;
+          const dd = peakNet - runningNet;
+          if (dd > maxDrawdown) maxDrawdown = dd;
+        }
+      });
+
+      const actualRtp = sumBet > 0 ? (sumWin / sumBet) * 100 : 0;
+      const hitRate = totalRows > 0 ? (winCount / totalRows) * 100 : 0;
+      const netPL = sumWin - sumBet;
+      const rtpDiff = actualRtp - 96.95;
+
+      document.getElementById('importedFileMeta').textContent =
+        `Sheet "${sheetName}" • ${totalRows.toLocaleString('id-ID')} baris data dianalisa`;
+
+      document.getElementById('extTotalSpins').textContent = totalRows.toLocaleString('id-ID');
+      document.getElementById('extTotalBet').textContent = `Total Perputaran Bet: ${formatRupiah(sumBet)}`;
+
+      document.getElementById('extActualRtp').textContent = formatPct(actualRtp, 2);
+      document.getElementById('extRtpDiff').textContent = `Selisih vs 96.95%: ${rtpDiff >= 0 ? '+' : ''}${rtpDiff.toFixed(2)}%`;
+
+      document.getElementById('extHitRate').textContent = formatPct(hitRate, 2);
+      document.getElementById('extMaxWin').textContent = `Max Win: ${maxWinMult.toFixed(1)}x (${formatRupiah(maxWinAmount)})`;
+
+      const extNetEl = document.getElementById('extNetPL');
+      extNetEl.textContent = (netPL > 0 ? '+' : '') + formatRupiah(netPL);
+      extNetEl.className = `text-2xl font-bold mt-1 ${netPL >= 0 ? 'text-[#10b981]' : 'text-[#c61832]'}`;
+      document.getElementById('extMaxDrawdown').textContent = `Max Drawdown: ${formatRupiah(maxDrawdown)}`;
+
+      // Saran Keputusan Data Eksternal
+      const extAdviceEl = document.getElementById('extDecisionAdvice');
+      extAdviceEl.innerHTML = `
+        <div class="p-3 rounded-lg bg-slate-50 border border-slate-200">
+          <div class="font-bold text-slate-900 mb-1">Evaluasi Performa RTP & Sampel</div>
+          <p class="text-xs leading-relaxed text-slate-600">
+            Dari <strong>${totalRows}</strong> baris data, RTP aktual tercatat <strong>${actualRtp.toFixed(2)}%</strong> (${rtpDiff >= 0 ? 'di atas' : 'di bawah'} benchmark teoretis 96,95%).
+            ${totalRows < 200 ? 'Karena ukuran sampel di bawah 200 spin, penyimpangan ini masih didominasi varians jangka pendek.' : 'Sampel cukup besar sehingga pola distribusi mulai mencerminkan karakteristik volatilitas jangka menengah.'}
+          </p>
+        </div>
+        <div class="p-3 rounded-lg bg-slate-50 border border-slate-200">
+          <div class="font-bold text-slate-900 mb-1">Rekomendasi Manajemen Risiko Data Ini</div>
+          <p class="text-xs leading-relaxed text-slate-600">
+            Penurunan terdalam (<em>Max Drawdown</em>) pada riwayat ini mencapai <strong>${formatRupiah(maxDrawdown)}</strong>. Pastikan modal sesi Anda minimal <strong>1.5x hingga 2x dari Max Drawdown tersebut</strong> (${formatRupiah(maxDrawdown * 1.5)}) agar sesi tidak terhenti paksa sebelum peluang kemenangan besar (${maxWinMult.toFixed(1)}x) muncul.
+          </p>
+        </div>
+      `;
+
+      // Render Grafik Kurva Data Eksternal
+      const ctx1 = document.getElementById('extTrajectoryChart').getContext('2d');
+      if (extTrajectoryChartInstance) extTrajectoryChartInstance.destroy();
+      const dsCurve = downsampleArray(curveValues, 80);
+
+      extTrajectoryChartInstance = new Chart(ctx1, {
+        type: 'line',
+        data: {
+          labels: dsCurve.labels,
+          datasets: [{
+            label: balKey ? 'Saldo Berjalan (Rp)' : 'Akumulasi Net P/L (Rp)',
+            data: dsCurve.values,
+            borderColor: '#3029ba',
+            backgroundColor: 'rgba(48, 41, 186, 0.08)',
+            fill: true,
+            borderWidth: 2,
+            pointRadius: 0,
+            tension: 0.15
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: true, labels: { font: { size: 11 } } } },
+          scales: {
+            x: { grid: { display: false }, ticks: { maxTicksLimit: 10, font: { size: 10 } } },
+            y: { grid: { color: '#f1f5f9' }, ticks: { font: { size: 10 } } }
+          }
+        }
+      });
+
+      // Render Grafik Distribusi Data Eksternal
+      const ctx2 = document.getElementById('extDistChart').getContext('2d');
+      if (extDistChartInstance) extDistChartInstance.destroy();
+
+      extDistChartInstance = new Chart(ctx2, {
+        type: 'doughnut',
+        data: {
+          labels: ['0x (Zonk)', '>0x - 2x', '2x - 10x', '10x - 20x', '>20x (Big/Mega)'],
+          datasets: [{
+            data: [distCounts.zonk, distCounts.small, distCounts.medium, distCounts.high, distCounts.bigPlus],
+            backgroundColor: ['#95a5a6', '#0081d6', '#3029ba', '#f39c12', '#10b981'],
+            borderWidth: 1
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { position: 'right', labels: { boxWidth: 12, font: { size: 11 } } }
+          }
+        }
+      });
+
+      // Render Pratinjau Tabel Data Impor
+      const headEl = document.getElementById('extPreviewHead');
+      const bodyEl = document.getElementById('extPreviewBody');
+      headEl.innerHTML = `<tr>${keys.map(k => `<th class="py-2 px-3">${k}</th>`).join('')}</tr>`;
+      bodyEl.innerHTML = jsonRows.slice(0, 100).map(r =>
+        `<tr class="hover:bg-slate-50">${keys.map(k => `<td class="py-2 px-3 text-slate-700">${r[k]}</td>`).join('')}</tr>`
+      ).join('');
+    }
+
+    // =========================================================================
+    // 11. INISIALISASI OTOMATIS SAAT HALAMAN DIMUAT
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      syncSpinPresetHighlight();
+      runMonteCarloSimulation();
+    });
+  </script>
+</body>
+</html>
